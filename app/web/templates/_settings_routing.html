@@ -10,6 +10,7 @@
       <label><input type="checkbox" name="catalog_auto_sync" {% if auth.catalog_auto_sync %}checked{% endif %}> Auto-sync catalog from sources on an interval</label>
       <label><input type="checkbox" name="soft_sampling_defaults" {% if auth.soft_sampling_defaults %}checked{% endif %}> Soft-fill missing chat sampling from catalog <span class="mono">recommended_sampling</span></label>
       <label><input type="checkbox" name="fleet_alias_follow" {% if auth.fleet_alias_follow %}checked{% endif %}> Fleet follow: retarget <span class="mono">auto*</span> / aliases when the configured model leaves the catalog (picks on the preferred / default chat source)</label>
+      <label><input type="checkbox" name="unknown_model_fallback_auto" {% if auth.unknown_model_fallback_auto %}checked{% endif %}> Unknown chat model → <span class="mono">auto</span> (typos / cloud ids; needs <span class="mono">auto</span> configured below; still 403 if the model exists but is not granted)</label>
     </div>
     <div class="field field-gap-sm">
       <label for="catalog-auto-sync-minutes">Catalog auto-sync interval (minutes)</label>

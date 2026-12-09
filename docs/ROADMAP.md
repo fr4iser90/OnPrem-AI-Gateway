@@ -2,6 +2,10 @@
 
 Target audience: ~8 users (operator + colleagues + friends) on a homelab / small fleet.
 
+## [0.3.2] — shipped 2026-12-09
+
+Opt-in unknown chat model → `auto` fallback (Settings → Routing). See [CHANGELOG.md](../CHANGELOG.md).
+
 ## [0.3.1] — shipped 2026-12-09
 
 Source delete cascades grants/pins; startup orphan purge. See [CHANGELOG.md](../CHANGELOG.md).

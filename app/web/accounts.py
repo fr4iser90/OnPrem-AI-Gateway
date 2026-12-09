@@ -153,6 +153,7 @@ def get_auth_settings(db: Session) -> AuthSettings:
             auto_model_quality="",
             auto_model_long="",
             fleet_alias_follow=True,
+            unknown_model_fallback_auto=False,
             max_keys_per_user=3,
             pool_window_hours=5,
             pool_tokens_per_unit=1,

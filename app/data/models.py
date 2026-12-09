@@ -493,6 +493,9 @@ class AuthSettings(Base):
     # When configured auto*/alias target is missing from the enabled catalog,
     # retarget to a live model on the active chat source (resolve-time + sync persist).
     fleet_alias_follow: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Chat only: unknown / unroutable model id → rewrite to auto (default slot).
+    # Off by default. Does not override model_not_allowed after a source is picked.
+    unknown_model_fallback_auto: Mapped[bool] = mapped_column(Boolean, default=False)
     # Max active API keys per non-admin user (0 = unlimited). Platform admins exempt.
     max_keys_per_user: Mapped[int] = mapped_column(Integer, default=3)
     # Usage pool: window length in hours (Claude-style rolling reset). 0 = disabled globally.

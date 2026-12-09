@@ -29,6 +29,9 @@
   {% if fleet_follow %}
   <p class="muted text-sm">Fleet follow is on: if a box swaps models, <span class="mono">auto</span> / aliases retarget automatically when the old id leaves the catalog.</p>
   {% endif %}
+  {% if unknown_fallback %}
+  <p class="muted text-sm">Unknown model fallback is on: a typo or cloud model id is rewritten to <span class="mono">auto</span> instead of returning 404.</p>
+  {% endif %}
 </section>
 
 {% if aliases %}

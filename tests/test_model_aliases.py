@@ -256,3 +256,98 @@ def test_alias_list_respects_allow(tmp_path: Path):
     assert ids == ["qwen3.6"]
     ids_all = [e["id"] for e in alias_list_entries(db, allow=None)]
     assert set(ids_all) == {"qwen3.6", "smart"}
+
+
+def test_unknown_model_fallback_auto_rewrites(tmp_path: Path):
+    """apply_client_model_rewrites: unknown id → auto target when flag on."""
+    from app.data.models import AuthSettings
+
+    db = _session(tmp_path)
+    upsert_source(db, name="gufo", kind="chat", address="10.0.0.1:1", is_default=True)
+    db.add(
+        CatalogModel(
+            source_name="gufo",
+            kind="chat",
+            model_id="Real-Local-Q4",
+            enabled=True,
+        )
+    )
+    auth = AuthSettings(
+        auto_model_default="Real-Local-Q4",
+        unknown_model_fallback_auto=True,
+    )
+    db.add(auth)
+    db.commit()
+
+    body = json.dumps({"model": "gpt-4o", "messages": []}).encode()
+    new_body, rewritten, _pref = apply_client_model_rewrites(
+        db, body, asked="gpt-4o", auth=auth
+    )
+    assert rewritten == "Real-Local-Q4"
+    assert json.loads(new_body)["model"] == "Real-Local-Q4"
+
+
+def test_unknown_model_fallback_off_by_default(tmp_path: Path):
+    """Same module: flag off leaves unknown model unchanged."""
+    from app.data.models import AuthSettings
+
+    db = _session(tmp_path)
+    upsert_source(db, name="gufo", kind="chat", address="10.0.0.1:1", is_default=True)
+    db.add(
+        CatalogModel(
+            source_name="gufo",
+            kind="chat",
+            model_id="Real-Local-Q4",
+            enabled=True,
+        )
+    )
+    auth = AuthSettings(
+        auto_model_default="Real-Local-Q4",
+        unknown_model_fallback_auto=False,
+    )
+    db.add(auth)
+    db.commit()
+
+    body = json.dumps({"model": "gpt-4o", "messages": []}).encode()
+    new_body, rewritten, _pref = apply_client_model_rewrites(
+        db, body, asked="gpt-4o", auth=auth
+    )
+    assert rewritten is None
+    assert json.loads(new_body)["model"] == "gpt-4o"
+
+
+def test_unknown_model_fallback_skips_known_catalog_id(tmp_path: Path):
+    """Known catalog chat id is not rewritten to auto."""
+    from app.data.models import AuthSettings
+
+    db = _session(tmp_path)
+    upsert_source(db, name="gufo", kind="chat", address="10.0.0.1:1", is_default=True)
+    db.add(
+        CatalogModel(
+            source_name="gufo",
+            kind="chat",
+            model_id="Real-Local-Q4",
+            enabled=True,
+        )
+    )
+    db.add(
+        CatalogModel(
+            source_name="gufo",
+            kind="chat",
+            model_id="Other-Known",
+            enabled=True,
+        )
+    )
+    auth = AuthSettings(
+        auto_model_default="Real-Local-Q4",
+        unknown_model_fallback_auto=True,
+    )
+    db.add(auth)
+    db.commit()
+
+    body = json.dumps({"model": "Other-Known", "messages": []}).encode()
+    _new_body, rewritten, _pref = apply_client_model_rewrites(
+        db, body, asked="Other-Known", auth=auth
+    )
+    assert rewritten is None
+    assert resolve_source_for_kind(db, "chat", model="Other-Known") is not None

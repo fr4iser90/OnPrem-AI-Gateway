@@ -55,5 +55,8 @@ def help_page(
             "auto_rows": auto_rows,
             "aliases": aliases,
             "fleet_follow": bool(getattr(auth, "fleet_alias_follow", True)),
+            "unknown_fallback": bool(
+                getattr(auth, "unknown_model_fallback_auto", False)
+            ),
         },
     )

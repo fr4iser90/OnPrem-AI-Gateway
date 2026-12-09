@@ -173,14 +173,37 @@ def apply_client_model_rewrites(
     asked: str | None,
     auth,
 ) -> tuple[bytes | None, str | None, str | None]:
-    """Apply auto-* then custom aliases. Returns (body, rewritten_id, preferred_source)."""
-    from .auto_route import rewrite_auto_model
+    """Apply auto-* then custom aliases. Returns (body, rewritten_id, preferred_source).
+
+    When ``auth.unknown_model_fallback_auto`` is on and the asked id is not a
+    routable chat catalog model (and not already rewritten), rewrite to the
+    ``auto`` default-slot target. Grant denials after routing are unchanged.
+    """
+    from .auto_route import auto_alias_slot, resolve_auto_model, rewrite_auto_model
+    from .data.backends import resolve_source_for_kind
+    from .vision_route import rewrite_json_model
 
     body, auto_to = rewrite_auto_model(body, asked=asked, auth=auth, db=db)
     next_ask = auto_to or asked
     body, alias = rewrite_model_alias(db, body, asked=next_ask, auth=auth)
     rewritten = (alias.target_model_id if alias else None) or auto_to
     pref = alias.preferred_source if alias else None
+
+    if (
+        rewritten is None
+        and body
+        and auth is not None
+        and bool(getattr(auth, "unknown_model_fallback_auto", False))
+        and (asked or "").strip()
+        and auto_alias_slot(asked) is None
+    ):
+        current = (asked or "").strip()
+        if resolve_source_for_kind(db, "chat", model=current) is None:
+            target = resolve_auto_model(auth, "auto", db=db)
+            if target and target != current:
+                body = rewrite_json_model(body, target)
+                rewritten = target
+
     return body, rewritten, pref
 
 

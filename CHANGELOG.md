@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] — 2026-12-09
+
+### Added
+
+- Settings → Routing: **Unknown chat model → auto** (opt-in). Typos / cloud ids rewrite to the configured `auto` target instead of `404 unknown_model`; grant denials (`403`) unchanged. Help page notes when enabled.
+
 ## [0.3.1] — 2026-12-09
 
 ### Fixed
@@ -52,6 +58,7 @@ First tagged release. Early production: API and UI are usable; contracts may sti
 - Owner/user labels show email when username is still `pending-*`
 - Large JSON body model extraction for clients that send big chat payloads
 
+[0.3.2]: https://github.com/fr4iser90/LocalAI-GateWay/releases/tag/v0.3.2
 [0.3.1]: https://github.com/fr4iser90/LocalAI-GateWay/releases/tag/v0.3.1
 [0.3.0]: https://github.com/fr4iser90/LocalAI-GateWay/releases/tag/v0.3.0
 [0.2.0]: https://github.com/fr4iser90/LocalAI-GateWay/releases/tag/v0.2.0

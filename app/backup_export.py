@@ -41,6 +41,7 @@ _AUTH_EXPORT_FIELDS = (
     "auto_model_quality",
     "auto_model_long",
     "fleet_alias_follow",
+    "unknown_model_fallback_auto",
     "max_keys_per_user",
     "pool_window_hours",
     "pool_tokens_per_unit",
