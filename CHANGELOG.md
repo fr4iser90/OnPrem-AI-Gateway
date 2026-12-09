@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Planned for **0.3.0** (see [docs/ROADMAP.md](docs/ROADMAP.md)), in order:
+
+1. **Backup / Export** — admin export/import of sources, aliases, grants, settings (no secrets by default)
+2. **Metrics / Alerts** — Prometheus `/metrics`, ops usage rollup, operator-only alerts (thermal / busy / down)
+3. **Onboarding snippets** — post-key Cursor / Claude Code / curl blocks + short user-facing `auto` help
+
 ## [0.2.0] — 2026-12-09
 
 ### Added
