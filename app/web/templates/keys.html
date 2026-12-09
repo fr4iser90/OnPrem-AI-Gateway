@@ -40,7 +40,23 @@
     OpenAI base URL:
     <span class="mono select-all">{{ api_base }}</span>
   </p>
-  <p class="muted text-xs mt-third mono select-all">curl -s -H "X-Api-Key: {{ flash_key }}" {{ api_base }}/models</p>
+  <p class="muted text-sm mt-half">Prefer model id <span class="mono">auto</span> (see <a href="/help">Help</a>).</p>
+  <details class="mt-half">
+    <summary>Client snippets</summary>
+    <p class="muted text-xs mt-half">curl</p>
+    <pre class="mono text-xs select-all">curl -s {{ api_base }}/chat/completions \
+  -H "Authorization: Bearer {{ flash_key }}" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"auto","messages":[{"role":"user","content":"hi"}]}'</pre>
+    <p class="muted text-xs mt-half">Cursor / OpenAI SDK</p>
+    <pre class="mono text-xs select-all">baseURL: {{ api_base }}
+apiKey: {{ flash_key }}
+model: auto</pre>
+    <p class="muted text-xs mt-half">Claude Code / Anthropic</p>
+    <pre class="mono text-xs select-all">ANTHROPIC_BASE_URL={{ api_base | replace('/v1', '') }}
+ANTHROPIC_API_KEY={{ flash_key }}
+# model: auto  (via /v1/messages)</pre>
+  </details>
   {% endif %}
 </div>
 {% endif %}

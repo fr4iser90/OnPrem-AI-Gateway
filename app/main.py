@@ -140,6 +140,25 @@ def _source_admission_block(
     if outcome.acquired:
         return None
     release_concurrency_lease(lease)
+    try:
+        from .audit import maybe_alert
+        from .data.db import SessionLocal
+
+        if SessionLocal is not None:
+            adb = SessionLocal()
+            try:
+                maybe_alert(
+                    adb,
+                    event="admission",
+                    message=(
+                        f"source={service} reason={outcome.reason} "
+                        f"limit={outcome.limit}"
+                    ),
+                )
+            finally:
+                adb.close()
+    except Exception:
+        pass
     return JSONResponse(
         {
             "error": outcome.reason,
@@ -335,6 +354,15 @@ def create_app() -> FastAPI:
         from . import __version__
 
         return {"status": "ok", "version": __version__}
+
+    @app.get("/metrics")
+    async def metrics():
+        """Prometheus text exposition (scrape on the private network)."""
+        from fastapi.responses import PlainTextResponse
+
+        from .metrics_registry import render_prometheus
+
+        return PlainTextResponse(render_prometheus(), media_type="text/plain; version=0.0.4")
 
     @app.api_route("/api/hello", methods=["GET", "HEAD"])
     async def api_hello():

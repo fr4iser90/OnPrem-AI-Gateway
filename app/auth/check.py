@@ -56,6 +56,11 @@ def check_temperature(db: Session, service: str) -> AuthResult | None:
     if resp.status_code == 204:
         return None
     if resp.status_code == 403:
+        maybe_alert(
+            db,
+            event="thermal",
+            message=f"source={service} temperature above limit — traffic paused",
+        )
         return AuthResult(status=503, reason="local_temperature_above_limit")
     if settings.temp_guard_fail_open:
         return None
@@ -310,6 +315,20 @@ def log_usage(
     )
     db.add(event)
     db.flush()
+    # Metrics: app/metrics_registry.py ← /metrics; User asked to implement 0.3
+    try:
+        from ..metrics_registry import record_request
+
+        record_request(
+            result=result,
+            status=status,
+            service=service,
+            duration_ms=duration_ms,
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+        )
+    except Exception:
+        pass
     bump_usage_daily(
         db,
         team_id=team_id,

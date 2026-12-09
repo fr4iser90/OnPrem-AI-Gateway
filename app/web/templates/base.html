@@ -46,6 +46,7 @@
         <p class="nav-group-label" id="nav-you">You</p>
         <a href="/me" class="{{ 'active' if nav == 'me' else '' }}" {% if nav == 'me' %}aria-current="page"{% endif %}>Overview</a>
         <a href="/keys" class="{{ 'active' if nav == 'keys' else '' }}" {% if nav == 'keys' %}aria-current="page"{% endif %}>API Keys</a>
+        <a href="/help" class="{{ 'active' if nav == 'help' else '' }}" {% if nav == 'help' %}aria-current="page"{% endif %}>Help</a>
         <a href="/usage" class="{{ 'active' if usage_on else '' }}" {% if usage_on %}aria-current="page"{% endif %}>Usage</a>
         <a href="/account" class="{{ 'active' if nav == 'account' else '' }}" {% if nav == 'account' %}aria-current="page"{% endif %}>Profile</a>
         <a href="/privacy" class="{{ 'active' if nav == 'privacy' else '' }}" {% if nav == 'privacy' %}aria-current="page"{% endif %}>Data &amp; Privacy</a>

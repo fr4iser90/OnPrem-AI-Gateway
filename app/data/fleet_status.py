@@ -97,15 +97,29 @@ def _seed_load_cache(statuses: list[ServiceStatus]) -> None:
 
 
 def refresh_fleet_now(db: Session) -> list[ServiceStatus]:
-    """Blocking live probe — background worker / tests only."""
+    """Blocking live probe — background worker / tests only.
+
+    Also fires operator source_down webhooks (0.3 alerts). Called from fleet worker.
+    """
     statuses = probe_all(db)
     _seed_load_cache(statuses)
     with _cache_lock:
         global _cached, _cached_at
         _cached = list(statuses)
         _cached_at = time.time()
-    return list(statuses)
+    try:
+        from ..audit import maybe_alert
 
+        for st in statuses:
+            if (st.state or "") == "down" and (st.backend or "").strip():
+                maybe_alert(
+                    db,
+                    event="source_down",
+                    message=f"source={st.service} backend={st.backend} detail={st.detail or 'down'}",
+                )
+    except Exception:
+        pass
+    return list(statuses)
 
 def get_fleet_statuses(db: Session) -> list[ServiceStatus]:
     """UI/API: cache only. Never blocks on upstream HTTP."""

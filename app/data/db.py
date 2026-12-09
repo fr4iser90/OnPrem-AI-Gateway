@@ -145,6 +145,11 @@ def _ensure_columns(eng) -> None:
             ("prev_hash", "VARCHAR(64) DEFAULT ''"),
             ("entry_hash", "VARCHAR(64) DEFAULT ''"),
         ],
+        "alert_config": [
+            ("alert_on_thermal", "BOOLEAN DEFAULT 1"),
+            ("alert_on_source_down", "BOOLEAN DEFAULT 1"),
+            ("alert_on_admission", "BOOLEAN DEFAULT 0"),
+        ],
         "backend_config": [
             ("chat", "VARCHAR(255) DEFAULT ''"),
             ("chat2", "VARCHAR(255) DEFAULT ''"),

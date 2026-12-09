@@ -61,6 +61,8 @@ PAGE_KIND: dict[str, str] = {
     "models.html": "browse",
     "services.html": "browse",
     "settings.html": "browse",
+    "backup.html": "browse",  # 0.3 Settings → Backup; classify for Pulse contract
+    "help.html": "browse",  # 0.3 /help onboarding
     "smtp.html": "browse",
     "alerts.html": "browse",
     "audit.html": "browse",

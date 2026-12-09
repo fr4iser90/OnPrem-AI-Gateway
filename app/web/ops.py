@@ -129,10 +129,14 @@ async def alerts_save(
     if cfg is None:
         cfg = AlertConfig()
         db.add(cfg)
+    # Alerts form → AlertConfig (0.3 thermal/source_down/admission). User: implement 0.3
     cfg.webhook_url = str(form.get("webhook_url") or "").strip()
     cfg.enabled = form.get("enabled") == "on"
     cfg.alert_on_quota = form.get("alert_on_quota") == "on"
     cfg.alert_on_rate_limit = form.get("alert_on_rate_limit") == "on"
+    cfg.alert_on_thermal = form.get("alert_on_thermal") == "on"
+    cfg.alert_on_source_down = form.get("alert_on_source_down") == "on"
+    cfg.alert_on_admission = form.get("alert_on_admission") == "on"
     cfg.quota_warn_pct = int(form.get("quota_warn_pct") or 80)
     write_audit(
         db,

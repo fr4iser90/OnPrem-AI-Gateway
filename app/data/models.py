@@ -314,6 +314,9 @@ class AlertConfig(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     alert_on_quota: Mapped[bool] = mapped_column(Boolean, default=True)
     alert_on_rate_limit: Mapped[bool] = mapped_column(Boolean, default=False)
+    alert_on_thermal: Mapped[bool] = mapped_column(Boolean, default=True)
+    alert_on_source_down: Mapped[bool] = mapped_column(Boolean, default=True)
+    alert_on_admission: Mapped[bool] = mapped_column(Boolean, default=False)
     quota_warn_pct: Mapped[int] = mapped_column(Integer, default=80)
 
 

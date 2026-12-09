@@ -4,7 +4,7 @@
 <header class="page-head page-head--compact">
   <div>
     <h1>Alerts</h1>
-    <p class="page-meta">Webhook for quota warnings and rate limits.</p>
+    <p class="page-meta">Operator webhook for quota, thermal, source-down, and optional admission saturation.</p>
   </div>
 </header>
 {% include "_settings_subnav.html" %}
@@ -18,6 +18,9 @@
       <label><input type="checkbox" name="enabled" {% if cfg and cfg.enabled %}checked{% endif %}> Enabled</label>
       <label><input type="checkbox" name="alert_on_quota" {% if not cfg or cfg.alert_on_quota %}checked{% endif %}> Quota warnings</label>
       <label><input type="checkbox" name="alert_on_rate_limit" {% if cfg and cfg.alert_on_rate_limit %}checked{% endif %}> Rate-limit events</label>
+      <label><input type="checkbox" name="alert_on_thermal" {% if not cfg or cfg.alert_on_thermal %}checked{% endif %}> Thermal pause (GPU too hot)</label>
+      <label><input type="checkbox" name="alert_on_source_down" {% if not cfg or cfg.alert_on_source_down %}checked{% endif %}> Source down (fleet probe)</label>
+      <label><input type="checkbox" name="alert_on_admission" {% if cfg and cfg.alert_on_admission %}checked{% endif %}> Admission queue timeout / busy</label>
     </div>
     <div class="field field-gap-md field--sm">
       <label for="quota-warn">Quota warn %</label>

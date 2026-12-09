@@ -787,7 +787,9 @@ def users_invite_create(
                 body_text=(
                     "You've been invited to create an account on OnPrem AI Gateway.\n\n"
                     f"One-time signup link (7 days):\n{link}\n\n"
-                    "After signup you'll get the default access configured in Settings."
+                    "After signup: create an API key, then open Help for base URL + "
+                    f"snippets:\n{base}/help\n\n"
+                    "Prefer model id `auto` so you do not need the raw backend name."
                 ),
             )
             mailed = True

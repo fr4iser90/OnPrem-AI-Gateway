@@ -316,8 +316,13 @@ def build_usage_page_context(
         "rate": day["rate_limits"],
         "tokens_in": day["tokens_in"],
         "latency_p95": day["latency_p95"],
+        # Ops rollup (0.3): top consumers — used by usage.html /ops/usage
         "watt_hours_day": day["watt_hours"],
         "watt_hours_period": period["watt_hours"],
+        "tokens_in_period": period["tokens_in"],
+        "tokens_out_period": period["tokens_out"],
+        "top_keys_period": period["top_keys"],
+        "top_models_period": period["by_model"],
         "energy_by_key": energy_keys,
         "energy_by_owner": energy_owners,
         "chart_daily": daily_traffic_chart_svg(

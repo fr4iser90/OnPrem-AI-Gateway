@@ -7,11 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Planned for **0.3.0** (see [docs/ROADMAP.md](docs/ROADMAP.md)), in order:
+## [0.3.0] — 2026-12-09
 
-1. **Backup / Export** — admin export/import of sources, aliases, grants, settings (no secrets by default)
-2. **Metrics / Alerts** — Prometheus `/metrics`, ops usage rollup, operator-only alerts (thermal / busy / down)
-3. **Onboarding snippets** — post-key Cursor / Claude Code / curl blocks + short user-facing `auto` help
+### Added
+
+- **Backup / Export** — Settings → Backup: JSON export/import of sources, aliases, grants, auth routing, catalog admin meta, SMTP non-secrets (dry-run + replace/skip); no API keys or passwords
+- **Metrics** — `GET /metrics` Prometheus text (requests, latency, tokens)
+- **Alerts** — operator webhook options for thermal pause, source down, admission busy (plus existing quota/rate-limit)
+- **Ops usage** — top consumers (keys/models) rollup for the selected range
+- **Onboarding** — key-create client snippets (curl / Cursor / Claude Code), `/help` page, invite mail links to Help
+- Roadmap: [docs/ROADMAP.md](docs/ROADMAP.md)
 
 ## [0.2.0] — 2026-12-09
 
@@ -39,5 +44,6 @@ First tagged release. Early production: API and UI are usable; contracts may sti
 - Owner/user labels show email when username is still `pending-*`
 - Large JSON body model extraction for clients that send big chat payloads
 
+[0.3.0]: https://github.com/fr4iser90/LocalAI-GateWay/releases/tag/v0.3.0
 [0.2.0]: https://github.com/fr4iser90/LocalAI-GateWay/releases/tag/v0.2.0
 [0.1.0]: https://github.com/fr4iser90/LocalAI-GateWay/releases/tag/v0.1.0

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Backup · OnPrem AI Gateway{% endblock %}
+{% block content %}
+{# Rendered by app/web/platform/backup.py backup_page. User: implement 0.3. #}
+<header class="page-head page-head--compact">
+  <div>
+    <h1>Backup</h1>
+    <p class="page-meta">Export / import sources, aliases, grants, and settings (schema v{{ schema_version }}). Secrets and API keys are never included.</p>
+  </div>
+</header>
+{% include "_settings_subnav.html" %}
+
+{% if flash_ok %}<div class="flash ok" role="status">{{ flash_ok }}</div>{% endif %}
+{% if flash_err %}<div class="flash err" role="alert">{{ flash_err }}</div>{% endif %}
+
+<section class="panel">
+  <h2>Export</h2>
+  <p class="muted mt-0">Download a JSON snapshot you can store off-box. Restore needs the same (or empty) gateway DB plus matching user accounts for grant restore.</p>
+  <p><a class="btn primary" href="/settings/backup/export.json">Download backup JSON</a></p>
+</section>
+
+<section class="panel field-gap-md">
+  <h2>Import</h2>
+  <form method="post" action="/settings/backup/import" enctype="multipart/form-data">
+    <div class="field">
+      <label for="backup-file">Backup JSON file</label>
+      <input id="backup-file" type="file" name="file" accept="application/json,.json" required>
+    </div>
+    <div class="checkboxes checkboxes-block">
+      <label><input type="checkbox" name="dry_run"> Dry-run (validate + count, then roll back)</label>
+    </div>
+    <div class="field field-gap-sm">
+      <label for="conflict">If a row already exists</label>
+      <select id="conflict" name="conflict">
+        <option value="replace" selected>Replace</option>
+        <option value="skip">Skip</option>
+      </select>
+    </div>
+    <button class="primary" type="submit">Import</button>
+  </form>
+</section>
+{% endblock %}

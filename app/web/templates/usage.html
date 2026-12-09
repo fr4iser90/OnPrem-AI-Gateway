@@ -116,6 +116,39 @@
   </table>
 </div>
 
+{% if ops_mode and (top_keys_period or top_models_period) %}
+<section class="panel" id="top-consumers">
+  <div class="panel-head">
+    <div class="panel-head-text">
+      <h2>Top consumers · {{ range_label }}</h2>
+      <p class="panel-sub">Who and which models drove traffic (ok requests). Tokens period: in {{ tokens_in_period|default(0) }} · out {{ tokens_out_period|default(0) }}.</p>
+    </div>
+  </div>
+  <div class="grid-2">
+    <div>
+      <h3 class="section-label">Keys</h3>
+      <ul class="plain-list">
+        {% for label, n in top_keys_period %}
+        <li><span class="mono">{{ label }}</span> · {{ n }}</li>
+        {% else %}
+        <li class="muted">—</li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div>
+      <h3 class="section-label">Models</h3>
+      <ul class="plain-list">
+        {% for mid, n in top_models_period %}
+        <li><span class="mono">{{ mid }}</span> · {{ n }}</li>
+        {% else %}
+        <li class="muted">—</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</section>
+{% endif %}
+
 {% if ops_mode and live_slots %}
 <section class="panel" id="live-slots">
   <div class="panel-head">

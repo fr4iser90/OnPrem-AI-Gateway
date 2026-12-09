@@ -317,9 +317,17 @@ def maybe_alert(
     cfg = db.query(AlertConfig).first()
     if cfg is None or not cfg.enabled or not cfg.webhook_url.strip():
         return
+    # Callers: auth/check (quota/rate/thermal), fleet_status (source_down),
+    # source_admission path in main. User: implement 0.3 alerts.
     if event == "quota" and not cfg.alert_on_quota:
         return
     if event == "rate_limit" and not cfg.alert_on_rate_limit:
+        return
+    if event == "thermal" and not getattr(cfg, "alert_on_thermal", True):
+        return
+    if event == "source_down" and not getattr(cfg, "alert_on_source_down", True):
+        return
+    if event == "admission" and not getattr(cfg, "alert_on_admission", False):
         return
     if event == "quota" and quota_pct is not None and quota_pct < cfg.quota_warn_pct:
         return

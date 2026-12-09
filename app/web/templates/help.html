@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Getting started · OnPrem AI Gateway{% endblock %}
+{% block content %}
+{# Template for portal/help.py — user onboarding 0.3 #}
+<header class="page-head page-head--compact">
+  <div>
+    <h1>Getting started</h1>
+    <p class="page-meta">Point your client at this gateway, use your API key, prefer <span class="mono">auto</span> so you do not chase model names when boxes change.</p>
+  </div>
+</header>
+
+<section class="panel">
+  <h2>Base URL</h2>
+  <p class="mono select-all">{{ api_base }}</p>
+  <p class="muted text-sm">OpenAI-compatible. Anthropic clients use the same host with <span class="mono">/v1/messages</span>.</p>
+</section>
+
+<section class="panel field-gap-md">
+  <h2>Recommended model id</h2>
+  {% if auto_rows %}
+  <ul class="plain-list">
+    {% for row in auto_rows %}
+    <li><span class="mono">{{ row.id }}</span> — {{ row.label }}{% if row.target %} <span class="muted">(→ {{ row.target }})</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Ask your admin to set <span class="mono">auto</span> under Settings → Routing.</p>
+  {% endif %}
+  {% if fleet_follow %}
+  <p class="muted text-sm">Fleet follow is on: if a box swaps models, <span class="mono">auto</span> / aliases retarget automatically when the old id leaves the catalog.</p>
+  {% endif %}
+</section>
+
+{% if aliases %}
+<section class="panel field-gap-md">
+  <h2>Aliases</h2>
+  <ul class="plain-list">
+    {% for a in aliases %}
+    <li><span class="mono">{{ a.id }}</span>{% if a.description %} — {{ a.description }}{% elif a.target %} → {{ a.target }}{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="panel field-gap-md">
+  <h2>Quick curl</h2>
+  <pre class="mono text-sm select-all">curl -s {{ api_base }}/models -H "X-Api-Key: YOUR_KEY"</pre>
+  <p class="muted text-sm">Create a key under <a href="/keys">API Keys</a> — the secret is shown once with copy-paste snippets.</p>
+</section>
+{% endblock %}
