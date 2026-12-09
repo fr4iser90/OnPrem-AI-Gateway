@@ -1,6 +1,6 @@
 # OnPrem AI Gateway
 
-**Version:** [0.3.0](CHANGELOG.md) · early production (`0.x` — APIs and UX may still change)
+**Version:** [0.3.1](CHANGELOG.md) · early production (`0.x` — APIs and UX may still change)
 
 One front door for your **local** AI servers: chat, embeddings, speech-to-text, and text-to-speech — with login, API keys, access grants, and usage tracking.
 
@@ -184,7 +184,7 @@ Unknown, disabled, or missing `model` → clear error (`unknown_model` / `missin
 
 Aliases such as **`auto`**, **`auto-quality`**, **`auto-long`** can be configured under **Settings → Routing**.
 
-Health / version: `GET /healthz` → `{"status":"ok","version":"0.3.0"}`. Metrics: `GET /metrics`.
+Health / version: `GET /healthz` → `{"status":"ok","version":"0.3.1"}`. Metrics: `GET /metrics`.
 
 ---
 
@@ -226,10 +226,15 @@ Deeper design notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · UI conventi
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q -m "not integration"          # default / CI — no LAN required
+pytest -q -m "not integration and not e2e"   # default / CI — no LAN / no browser
 
 # Optional: hit real backends from .env (never commit .env)
 INTEGRATION=1 pytest -m integration -q
+
+# Optional: Playwright UI smoke (Backup / Help / Alerts / key snippets)
+playwright install chromium
+E2E=1 pytest -m e2e -q
+# Screenshots: artifacts/ui-smoke/  (see docs/UI_TEST_SMOKE.md)
 ```
 
 ### Git hooks (optional, per clone)

@@ -1,60 +1,35 @@
-# UI smoke + optional vision review (sketch)
+# UI smoke + optional vision review
 
-Linked from ROADMAP / CHANGELOG discussion. User asked to sketch UI testing and
-why design contract missed new templates until commit.
-
-Goal: catch broken pages **before** prod, without claiming “UX is good” from CI alone.
-
-## Why design contract missed `backup.html` / `help.html` in the agent session
-
-Pre-commit runs `pytest tests/test_design_contract.py` when templates are staged.
-That test **requires every `*.html` in `PAGE_KIND`**. New pages must be classified
-(`browse` / `task` / …) or commit fails.
-
-During 0.3 implementation we ran unit tests (`test_backup_export`, `test_fleet_follow`, …)
-but **not** the design contract. The hook only fires on commit — so the gap showed up
-when you committed, which is working as designed. Lesson: after adding templates, run:
+## Layer 1 — design contract (always / pre-commit)
 
 ```bash
 pytest -q tests/test_design_contract.py tests/test_web_layout_convention.py
 ```
 
-## Layer 1 — already in repo
+New `*.html` templates must be listed in `PAGE_KIND` or commit fails.
 
-| Check | What it catches |
-|-------|-----------------|
-| `test_design_contract.py` | Unclassified templates, Pulse drift, old LocalAI chrome |
-| `test_web_layout_convention.py` | Eyebrows, form narrowing, etc. |
+## Layer 2 — Playwright smoke (built)
 
-## Layer 2 — Playwright smoke (proposed, not built yet)
+Self-contained: spins uvicorn on an isolated `DATA_DIR`, Chromium headless.
 
-Minimal flows against local `http://localhost:9080` (or compose):
+```bash
+pip install -r requirements-dev.txt
+playwright install chromium
 
-1. Login as admin  
-2. `/settings/backup` — Export button + Import form visible  
-3. `/help` — Base URL + `auto` copy visible  
-4. `/keys/new` → create → flash shows key + snippet `<details>`  
-5. `/alerts` — new checkboxes present  
+E2E=1 pytest -m e2e -q
+# Screenshots → artifacts/ui-smoke/*.png (disable with E2E_SCREENSHOTS=0)
+```
 
-Optional: screenshot each step into `artifacts/ui-smoke/`.
+Flows:
 
-Stack: `playwright` + pytest marker `e2e` (skip in default CI unless `E2E=1`).
+1. Login as bootstrap admin  
+2. `/settings/backup` — export link + import form  
+3. `/help` — Getting started + `auto`  
+4. `/alerts` — thermal / source_down / admission checkboxes  
+5. `/keys/new` → flash “Copy this key” + snippets `<details>`  
 
-## Layer 3 — local VL review (optional)
+Default CI / `pytest -m "not integration and not e2e"` skips these.
 
-Not a CI gate. After smoke screenshots:
+## Layer 3 — local VL review (optional, not automated)
 
-1. Point client at your gateway VL model (`auto` / qwen VL)  
-2. Send 3–5 screenshots + fixed checklist prompt, e.g.  
-   - Missing labels?  
-   - Too much text above the fold?  
-   - Primary action unclear?  
-   - Contrast / mono overflow?  
-
-Use as a second opinion before tagging a release — still do a 5‑minute human click with one friend.
-
-## Suggested order
-
-1. Keep classifying every new template in `PAGE_KIND` (done for backup/help)  
-2. Add Playwright smoke when you next touch UI heavily  
-3. Wire VL review script only if you already screenshot in smoke  
+Point screenshots at a VL model (`auto` / qwen VL) with a fixed checklist. Review only — not a CI gate.

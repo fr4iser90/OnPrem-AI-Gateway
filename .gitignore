@@ -11,3 +11,5 @@ BACKUP/
 output/
 !output/integration/
 !output/integration/.gitkeep
+# Playwright UI smoke screenshots (E2E_SCREENSHOTS)
+artifacts/

@@ -45,7 +45,7 @@
   </form>
   {% for s in wizard.sources %}
   <form id="setup-del-{{ s.id }}" method="post" action="/setup/sources/{{ s.id }}/delete"
-        onsubmit="return confirm('Delete source {{ s.name }}?');" hidden></form>
+        onsubmit="return confirm({{ delete_confirm[s.name]|tojson }});" hidden></form>
   {% endfor %}
   {% endif %}
 

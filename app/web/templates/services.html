@@ -186,7 +186,8 @@
               {% endif %}
             </div>
           </form>
-          <form method="post" action="/services/{{ src.id }}/delete" class="inline-form" onsubmit="return confirm('Delete source {{ src.name }}?');">
+          <form method="post" action="/services/{{ src.id }}/delete" class="inline-form"
+                onsubmit="return confirm({{ delete_confirm[src.name]|tojson }});">
             <button class="btn-sm btn-after" type="submit">Delete</button>
           </form>
         </td>

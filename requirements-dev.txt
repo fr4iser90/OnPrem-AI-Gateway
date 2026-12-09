@@ -1,2 +1,4 @@
 -r requirements.txt
 pytest==8.3.5
+# UI smoke (E2E=1): also run `playwright install chromium`
+playwright==1.49.1

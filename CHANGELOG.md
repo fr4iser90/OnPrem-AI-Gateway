@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] — 2026-12-09
+
+### Fixed
+
+- Deleting a source now cascades: user/team/key grants, model allowlists/limits, catalog rows for that name, and preferred-source pins on aliases/teams/keys; default grant template is scrubbed
+- Startup purges orphan grants for already-deleted sources (e.g. leftover `chat`/`coder` chips on Users)
+- Delete confirm on Sources / Setup names affected grant owners
+
 ## [0.3.0] — 2026-12-09
 
 ### Added
@@ -44,6 +52,7 @@ First tagged release. Early production: API and UI are usable; contracts may sti
 - Owner/user labels show email when username is still `pending-*`
 - Large JSON body model extraction for clients that send big chat payloads
 
+[0.3.1]: https://github.com/fr4iser90/LocalAI-GateWay/releases/tag/v0.3.1
 [0.3.0]: https://github.com/fr4iser90/LocalAI-GateWay/releases/tag/v0.3.0
 [0.2.0]: https://github.com/fr4iser90/LocalAI-GateWay/releases/tag/v0.2.0
 [0.1.0]: https://github.com/fr4iser90/LocalAI-GateWay/releases/tag/v0.1.0

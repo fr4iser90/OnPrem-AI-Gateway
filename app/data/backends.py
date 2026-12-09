@@ -445,7 +445,257 @@ def upsert_source(
     return src
 
 
+def source_grant_impact(db: Session, name: str) -> dict[str, int]:
+    """How many owners still reference this source name in grants / pins."""
+    from .models import (
+        ApiKey,
+        ModelAlias,
+        ModelAllowlist,
+        ModelLimit,
+        ServiceGrant,
+        Team,
+    )
+
+    n = (name or "").strip()
+    if not n:
+        return {"users": 0, "teams": 0, "keys": 0, "aliases": 0}
+
+    user_ids = {
+        r[0]
+        for r in db.query(ServiceGrant.user_id)
+        .filter(ServiceGrant.service == n, ServiceGrant.user_id.isnot(None))
+        .all()
+    }
+    user_ids |= {
+        r[0]
+        for r in db.query(ModelAllowlist.user_id)
+        .filter(ModelAllowlist.service == n, ModelAllowlist.user_id.isnot(None))
+        .all()
+    }
+    team_ids = {
+        r[0]
+        for r in db.query(ServiceGrant.team_id)
+        .filter(ServiceGrant.service == n, ServiceGrant.team_id.isnot(None))
+        .all()
+    }
+    team_ids |= {
+        r[0]
+        for r in db.query(ModelAllowlist.team_id)
+        .filter(ModelAllowlist.service == n, ModelAllowlist.team_id.isnot(None))
+        .all()
+    }
+    team_ids |= {
+        r[0]
+        for r in db.query(ModelLimit.team_id)
+        .filter(ModelLimit.service == n, ModelLimit.team_id.isnot(None))
+        .all()
+    }
+    team_ids |= {
+        r[0]
+        for r in db.query(Team.id).filter(Team.preferred_source == n).all()
+    }
+    key_ids = {
+        r[0]
+        for r in db.query(ServiceGrant.api_key_id)
+        .filter(ServiceGrant.service == n, ServiceGrant.api_key_id.isnot(None))
+        .all()
+    }
+    key_ids |= {
+        r[0]
+        for r in db.query(ModelAllowlist.api_key_id)
+        .filter(ModelAllowlist.service == n, ModelAllowlist.api_key_id.isnot(None))
+        .all()
+    }
+    key_ids |= {
+        r[0]
+        for r in db.query(ModelLimit.api_key_id)
+        .filter(ModelLimit.service == n, ModelLimit.api_key_id.isnot(None))
+        .all()
+    }
+    key_ids |= {
+        r[0]
+        for r in db.query(ApiKey.id).filter(ApiKey.preferred_source == n).all()
+    }
+    aliases = (
+        db.query(ModelAlias).filter(ModelAlias.preferred_source == n).count()
+    )
+    return {
+        "users": len(user_ids),
+        "teams": len(team_ids),
+        "keys": len(key_ids),
+        "aliases": int(aliases),
+    }
+
+
+def source_delete_confirm_message(name: str, impact: dict[str, int] | None = None) -> str:
+    """Browser confirm() text for deleting a source."""
+    base = f"Delete source {name}?"
+    if not impact:
+        return (
+            base
+            + " Grants, allowlists, and catalog rows for this name will be removed."
+        )
+    bits: list[str] = []
+    if impact.get("users"):
+        bits.append(f"{impact['users']} user(s)")
+    if impact.get("teams"):
+        bits.append(f"{impact['teams']} team(s)")
+    if impact.get("keys"):
+        bits.append(f"{impact['keys']} key(s)")
+    if impact.get("aliases"):
+        bits.append(f"{impact['aliases']} alias pin(s)")
+    if not bits:
+        return base + " Catalog rows for this name will be removed."
+    return base + " Also removes access grants for " + ", ".join(bits) + "."
+
+
+def purge_source_refs(db: Session, name: str) -> dict[str, int]:
+    """Drop grants / allowlists / limits / pins / catalog for a source name.
+
+    Usage history keeps the old service label (audit). Returns delete counts.
+    """
+    from .models import (
+        ApiKey,
+        AuthSettings,
+        CatalogModel,
+        ModelAlias,
+        ModelAllowlist,
+        ModelLimit,
+        ServiceGrant,
+        Team,
+    )
+
+    n = (name or "").strip()
+    counts = {
+        "grants": 0,
+        "allowlists": 0,
+        "limits": 0,
+        "catalog": 0,
+        "alias_pins": 0,
+        "team_pins": 0,
+        "key_pins": 0,
+    }
+    if not n:
+        return counts
+
+    counts["grants"] = (
+        db.query(ServiceGrant).filter(ServiceGrant.service == n).delete(
+            synchronize_session=False
+        )
+    )
+    counts["allowlists"] = (
+        db.query(ModelAllowlist)
+        .filter(ModelAllowlist.service == n)
+        .delete(synchronize_session=False)
+    )
+    counts["limits"] = (
+        db.query(ModelLimit).filter(ModelLimit.service == n).delete(
+            synchronize_session=False
+        )
+    )
+    counts["catalog"] = (
+        db.query(CatalogModel)
+        .filter(CatalogModel.source_name == n)
+        .delete(synchronize_session=False)
+    )
+    counts["alias_pins"] = (
+        db.query(ModelAlias)
+        .filter(ModelAlias.preferred_source == n)
+        .update({ModelAlias.preferred_source: ""}, synchronize_session=False)
+    )
+    counts["team_pins"] = (
+        db.query(Team)
+        .filter(Team.preferred_source == n)
+        .update({Team.preferred_source: ""}, synchronize_session=False)
+    )
+    counts["key_pins"] = (
+        db.query(ApiKey)
+        .filter(ApiKey.preferred_source == n)
+        .update({ApiKey.preferred_source: None}, synchronize_session=False)
+    )
+
+    from .grants import DEFAULT_GRANT_NONE
+
+    auth = db.query(AuthSettings).first()
+    if auth is not None:
+        raw = (auth.default_grant_sources or "").strip()
+        if raw and raw != DEFAULT_GRANT_NONE:
+            parts = [
+                p.strip()
+                for p in raw.split(",")
+                if p.strip() and p.strip() != n and p.strip() != DEFAULT_GRANT_NONE
+            ]
+            auth.default_grant_sources = (
+                ",".join(parts) if parts else DEFAULT_GRANT_NONE
+            )
+        prefix = n + ":"
+        auth.default_grant_models = "\n".join(
+            line
+            for line in (auth.default_grant_models or "").splitlines()
+            if not line.startswith(prefix)
+        )
+    db.flush()
+    return counts
+
+
+def purge_orphan_source_refs(db: Session) -> list[str]:
+    """Remove grants/pins for source names that no longer exist. Returns cleaned names."""
+    from .grants import DEFAULT_GRANT_NONE
+    from .models import (
+        ApiKey,
+        AuthSettings,
+        CatalogModel,
+        ModelAlias,
+        ModelAllowlist,
+        ModelLimit,
+        ServiceGrant,
+        Team,
+    )
+
+    alive = set(source_names(db))
+    mentioned: set[str] = set()
+    for (svc,) in db.query(ServiceGrant.service).distinct():
+        if svc:
+            mentioned.add(svc)
+    for (svc,) in db.query(ModelAllowlist.service).distinct():
+        if svc:
+            mentioned.add(svc)
+    for (svc,) in db.query(ModelLimit.service).distinct():
+        if svc:
+            mentioned.add(svc)
+    for (svc,) in db.query(CatalogModel.source_name).distinct():
+        if svc:
+            mentioned.add(svc)
+    for (svc,) in db.query(ModelAlias.preferred_source).distinct():
+        if svc:
+            mentioned.add(svc)
+    for (svc,) in db.query(Team.preferred_source).distinct():
+        if svc:
+            mentioned.add(svc)
+    for (svc,) in db.query(ApiKey.preferred_source).distinct():
+        if svc:
+            mentioned.add(svc)
+
+    auth = db.query(AuthSettings).first()
+    if auth is not None:
+        raw = (auth.default_grant_sources or "").strip()
+        if raw and raw != DEFAULT_GRANT_NONE:
+            for p in raw.split(","):
+                if p.strip() and p.strip() != DEFAULT_GRANT_NONE:
+                    mentioned.add(p.strip())
+        for line in (auth.default_grant_models or "").splitlines():
+            if ":" in line:
+                mentioned.add(line.split(":", 1)[0].strip())
+
+    orphans = sorted(mentioned - alive)
+    for name in orphans:
+        purge_source_refs(db, name)
+    return orphans
+
+
 def delete_source(db: Session, src: BackendSource) -> None:
+    """Delete source and cascade grants / catalog / preferred-source pins."""
+    purge_source_refs(db, src.name)
     db.delete(src)
     db.flush()
 

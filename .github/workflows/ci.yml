@@ -17,7 +17,8 @@ jobs:
       - name: Install deps
         run: pip install -r requirements-dev.txt
       - name: Unit tests
-        run: pytest -q -m "not integration"
+        # Exclude LAN integration and Playwright e2e (need E2E=1 + browsers). User: bau smoke
+        run: pytest -q -m "not integration and not e2e"
         env:
           SESSION_SECRET: test-session-secret-not-for-prod
           ADMIN_BOOTSTRAP_USER: admin

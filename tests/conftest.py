@@ -39,6 +39,11 @@ def pytest_configure(config: pytest.Config) -> None:
         "markers",
         "security: HTTP authz / escalation checks against the full app",
     )
+    # Playwright smoke (tests/test_e2e_smoke.py). User: bau smoke
+    config.addinivalue_line(
+        "markers",
+        "e2e: Playwright UI smoke; requires E2E=1 and playwright chromium",
+    )
 
 
 @pytest.fixture()

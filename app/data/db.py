@@ -460,11 +460,17 @@ def init_db(settings: Settings) -> None:
                     catalog_auto_sync_minutes=30,
                 )
             )
-        from .backends import seed_backends_from_env
+        from .backends import purge_orphan_source_refs, seed_backends_from_env
         from ..privacy import purge_old_usage
         from ..web.accounts import get_auth_settings
 
         seed_backends_from_env(db, settings)
+        orphans = purge_orphan_source_refs(db)
+        if orphans:
+            print(
+                f"Purged stale grants/pins for missing sources: {', '.join(orphans)}",
+                flush=True,
+            )
         auth = get_auth_settings(db)
         if auth.teams_enabled:
             _ensure_default_team_source_grants(db)

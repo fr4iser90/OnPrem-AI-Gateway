@@ -24,7 +24,13 @@ def services_page(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[WebUser, Depends(require_platform_admin)],
 ):
-    from ...data.backends import catalog_route_models, hardware_labels, source_rows
+    from ...data.backends import (
+        catalog_route_models,
+        hardware_labels,
+        source_delete_confirm_message,
+        source_grant_impact,
+        source_rows,
+    )
     from ...data.capabilities import engine_choices
     from ...data.fleet_status import get_fleet_statuses, kick_refresh
     from ...data.source_capacity import format_slots_label
@@ -37,6 +43,12 @@ def services_page(
     engine_by = {s.service: s.engine for s in statuses}
     dialect_blurbs = {
         src.name: dialect_blurb_for_kind(src.kind, src.api_style) for src, _ in rows
+    }
+    delete_confirm = {
+        src.name: source_delete_confirm_message(
+            src.name, source_grant_impact(db, src.name)
+        )
+        for src, _ in rows
     }
     flash_ok = request.session.pop("flash_ok", None)
     flash_err = request.session.pop("flash_err", None)
@@ -54,6 +66,7 @@ def services_page(
             "api_styles": dialect_choices(),
             "engine_choices": engine_choices(),
             "dialect_blurbs": dialect_blurbs,
+            "delete_confirm": delete_confirm,
             "domain": settings.domain,
             "nav": "services",
             "flash_ok": flash_ok,

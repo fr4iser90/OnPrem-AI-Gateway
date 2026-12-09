@@ -87,9 +87,14 @@ def setup_sources_page(
     user: Annotated[WebUser, Depends(require_platform_admin)],
 ):
     from ...config import KINDS
+    from ...data.backends import source_delete_confirm_message, source_grant_impact
     from ..setup import wizard_progress
 
     wiz = wizard_progress(db)
+    delete_confirm = {
+        s.name: source_delete_confirm_message(s.name, source_grant_impact(db, s.name))
+        for s in (wiz.get("sources") or [])
+    }
     return templates.TemplateResponse(
         request,
         "setup_sources.html",
@@ -101,6 +106,7 @@ def setup_sources_page(
             "step_title": "Step 1 · Backends",
             "step_lede": "Point OnPrem AI Gateway at your local chat / embed / extractor / STT / TTS servers.",
             "kinds": KINDS,
+            "delete_confirm": delete_confirm,
             "flash_ok": request.session.pop("flash_ok", None),
             "flash_err": request.session.pop("flash_err", None),
             "is_admin": True,

@@ -128,6 +128,97 @@ def test_apply_source_row_edits_swap_names(tmp_path: Path):
     assert b.name == "chat"
 
 
+def test_delete_source_cascades_grants_and_pins(tmp_path: Path):
+    """delete_source in app.data.backends purges grants/catalog/pins for that name."""
+    from app.data.backends import delete_source
+    from app.data.models import AuthSettings, ModelAlias, ModelAllowlist
+
+    db = _session(tmp_path)
+    src = upsert_source(db, name="chat", kind="chat", address="a:1", is_default=True)
+    upsert_source(db, name="gufo", kind="chat", address="a:2", is_default=False)
+    db.add(CatalogModel(source_name="chat", kind="chat", model_id="m", enabled=True))
+    user = WebUser(
+        username="bob",
+        password_hash="x",
+        is_platform_admin=False,
+        is_active=True,
+    )
+    db.add(user)
+    db.flush()
+    db.add(ServiceGrant(user_id=user.id, service="chat"))
+    db.add(ServiceGrant(user_id=user.id, service="gufo"))
+    db.add(ModelAllowlist(user_id=user.id, service="chat", model_name="m"))
+    db.add(
+        ModelAlias(
+            alias_id="coder",
+            target_model_id="m",
+            preferred_source="chat",
+            enabled=True,
+        )
+    )
+    db.add(
+        AuthSettings(
+            default_grant_sources="chat,gufo",
+            default_grant_models="chat:m\ngufo:other",
+        )
+    )
+    db.commit()
+
+    delete_source(db, src)
+    db.commit()
+
+    assert db.query(ServiceGrant).filter(ServiceGrant.service == "chat").count() == 0
+    assert db.query(ServiceGrant).filter(ServiceGrant.service == "gufo").count() == 1
+    assert db.query(ModelAllowlist).filter(ModelAllowlist.service == "chat").count() == 0
+    assert db.query(CatalogModel).filter(CatalogModel.source_name == "chat").count() == 0
+    alias = db.query(ModelAlias).filter(ModelAlias.alias_id == "coder").one()
+    assert alias.preferred_source == ""
+    auth = db.query(AuthSettings).one()
+    assert auth.default_grant_sources == "gufo"
+    assert "chat:" not in (auth.default_grant_models or "")
+    assert "gufo:other" in (auth.default_grant_models or "")
+
+
+def test_delete_last_default_grant_source_keeps_sentinel(tmp_path: Path):
+    from app.data.backends import delete_source
+    from app.data.grants import DEFAULT_GRANT_NONE
+    from app.data.models import AuthSettings
+
+    db = _session(tmp_path)
+    src = upsert_source(db, name="chat", kind="chat", address="a:1", is_default=True)
+    db.add(AuthSettings(default_grant_sources="chat", default_grant_models="chat:m"))
+    db.commit()
+    delete_source(db, src)
+    db.commit()
+    assert db.query(AuthSettings).one().default_grant_sources == DEFAULT_GRANT_NONE
+
+
+def test_purge_orphan_source_refs(tmp_path: Path):
+    """purge_orphan_source_refs drops grants for missing sources (same module)."""
+    from app.data.backends import purge_orphan_source_refs
+
+    db = _session(tmp_path)
+    upsert_source(db, name="gufo", kind="chat", address="a:1", is_default=True)
+    user = WebUser(
+        username="bob",
+        password_hash="x",
+        is_platform_admin=False,
+        is_active=True,
+    )
+    db.add(user)
+    db.flush()
+    db.add(ServiceGrant(user_id=user.id, service="chat"))
+    db.add(ServiceGrant(user_id=user.id, service="coder"))
+    db.add(ServiceGrant(user_id=user.id, service="gufo"))
+    db.commit()
+
+    cleaned = purge_orphan_source_refs(db)
+    db.commit()
+    assert set(cleaned) == {"chat", "coder"}
+    left = {g.service for g in db.query(ServiceGrant).all()}
+    assert left == {"gufo"}
+
+
 def test_hardware_label_optional_and_trimmed(tmp_path: Path):
     from app.data.backends import hardware_labels, normalize_hardware_label
 
