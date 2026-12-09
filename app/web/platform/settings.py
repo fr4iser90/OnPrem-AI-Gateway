@@ -290,6 +290,7 @@ def settings_routing_save(
     catalog_auto_sync: str = Form(""),
     catalog_auto_sync_minutes: str = Form("30"),
     soft_sampling_defaults: str = Form(""),
+    fleet_alias_follow: str = Form(""),
     source_queue_timeout_sec: str = Form("30"),
     source_admission_max_hold_sec: str = Form("0"),
     auto_model_default: str = Form(""),
@@ -313,6 +314,7 @@ def settings_routing_save(
     auth.catalog_auto_sync = catalog_auto_sync == "on"
     auth.catalog_auto_sync_minutes = clamp_auto_sync_minutes(catalog_auto_sync_minutes)
     auth.soft_sampling_defaults = soft_sampling_defaults == "on"
+    auth.fleet_alias_follow = fleet_alias_follow == "on"
     try:
         auth.source_queue_timeout_sec = max(
             1, min(600, int(source_queue_timeout_sec or "30"))
@@ -336,6 +338,7 @@ def settings_routing_save(
             f"catalog_prune={auth.catalog_prune_on_sync} "
             f"catalog_auto_sync={auth.catalog_auto_sync}/{auth.catalog_auto_sync_minutes}m "
             f"soft_sampling={auth.soft_sampling_defaults} "
+            f"fleet_follow={auth.fleet_alias_follow} "
             f"queue_s={auth.source_queue_timeout_sec} "
             f"max_hold_s={auth.source_admission_max_hold_sec}"
         ),

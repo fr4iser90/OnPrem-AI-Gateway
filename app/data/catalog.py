@@ -744,6 +744,9 @@ def sync_catalog_from_sources(db: Session) -> dict[str, int]:
                 discovered_ids=discovered_ids,
             )
     db.flush()
+    from ..fleet_follow import apply_fleet_follow_persist
+
+    followed = apply_fleet_follow_persist(db)
     sources_n = len(
         [
             s
@@ -758,6 +761,8 @@ def sync_catalog_from_sources(db: Session) -> dict[str, int]:
         "tagged": tagged,
         "meta": meta_updates,
         "pruned": pruned,
+        "followed_auto": int(followed.get("auto") or 0),
+        "followed_aliases": int(followed.get("aliases") or 0),
     }
 
 

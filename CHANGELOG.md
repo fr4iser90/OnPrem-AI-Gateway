@@ -7,10 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-09
+
 ### Added
 
 - Anthropic Messages client dialect: `POST /v1/messages` (Claude Code compatible — mid-conversation `role: system`, tools, vision, stream; Anthropic-only fields like `thinking` dropped for local upstreams)
 - Anthropic SSE `ping` keepalive during upstream silence (thinking/prefill) so Claude Code does not idle-retry
+- Fleet alias follow (`fleet_alias_follow`, default on): retarget `auto*` / custom aliases when the configured model leaves the catalog; resolve-time fallback + persist on catalog sync; Settings → Routing checkbox
+- `GET /v1/models`: `resolved_model` and catalog `context_length` (and related fields) for `auto*` / aliases
 
 ## [0.1.0] — 2026-08-20
 
@@ -29,4 +33,5 @@ First tagged release. Early production: API and UI are usable; contracts may sti
 - Owner/user labels show email when username is still `pending-*`
 - Large JSON body model extraction for clients that send big chat payloads
 
+[0.2.0]: https://github.com/fr4iser90/LocalAI-GateWay/releases/tag/v0.2.0
 [0.1.0]: https://github.com/fr4iser90/LocalAI-GateWay/releases/tag/v0.1.0

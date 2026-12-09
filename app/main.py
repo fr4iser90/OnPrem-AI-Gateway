@@ -420,11 +420,13 @@ def create_app() -> FastAPI:
                 for x in (payload.get("data") or [])
                 if x.get("id") not in hidden
             ]
-        aliases = auto_alias_list_entries(get_auth_settings(db)) + alias_list_entries(
+        auth_settings = get_auth_settings(db)
+        aliases = auto_alias_list_entries(auth_settings, db=db) + alias_list_entries(
             db,
             allow=allow_union,
             allowed_sources=allowed_sources if allowed_sources else None,
             capacity_by_source=capacity,
+            auth=auth_settings,
         )
         if aliases:
             seen = {x.get("id") for x in payload.get("data") or []}

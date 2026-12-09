@@ -9,6 +9,7 @@
       <label><input type="checkbox" name="catalog_prune_on_sync" {% if auth.catalog_prune_on_sync %}checked{% endif %}> Auto-disable catalog rows missing from upstream after sync</label>
       <label><input type="checkbox" name="catalog_auto_sync" {% if auth.catalog_auto_sync %}checked{% endif %}> Auto-sync catalog from sources on an interval</label>
       <label><input type="checkbox" name="soft_sampling_defaults" {% if auth.soft_sampling_defaults %}checked{% endif %}> Soft-fill missing chat sampling from catalog <span class="mono">recommended_sampling</span></label>
+      <label><input type="checkbox" name="fleet_alias_follow" {% if auth.fleet_alias_follow %}checked{% endif %}> Fleet follow: retarget <span class="mono">auto*</span> / aliases when the configured model leaves the catalog (picks on the preferred / default chat source)</label>
     </div>
     <div class="field field-gap-sm">
       <label for="catalog-auto-sync-minutes">Catalog auto-sync interval (minutes)</label>
@@ -69,6 +70,8 @@
     <p class="muted mt-0">
       Clients may send <span class="mono">auto</span>, <span class="mono">auto-quality</span>, or <span class="mono">auto-long</span>.
       Empty fields disable the rewrite for that alias slot.
+      With fleet follow on, a missing target is replaced at request time (and persisted on catalog sync)
+      so clients can keep using <span class="mono">auto</span> / custom aliases across box switches.
     </p>
     <div class="field field-gap-md">
       <label for="auto-default"><span class="mono">auto</span></label>

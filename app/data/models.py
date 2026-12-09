@@ -487,6 +487,9 @@ class AuthSettings(Base):
     auto_model_default: Mapped[str] = mapped_column(String(256), default="")
     auto_model_quality: Mapped[str] = mapped_column(String(256), default="")
     auto_model_long: Mapped[str] = mapped_column(String(256), default="")
+    # When configured auto*/alias target is missing from the enabled catalog,
+    # retarget to a live model on the active chat source (resolve-time + sync persist).
+    fleet_alias_follow: Mapped[bool] = mapped_column(Boolean, default=True)
     # Max active API keys per non-admin user (0 = unlimited). Platform admins exempt.
     max_keys_per_user: Mapped[int] = mapped_column(Integer, default=3)
     # Usage pool: window length in hours (Claude-style rolling reset). 0 = disabled globally.

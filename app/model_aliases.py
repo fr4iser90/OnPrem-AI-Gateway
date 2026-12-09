@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session, joinedload
 
-from .data.models import CatalogModel, ModelAlias, ModelAliasCandidate, utcnow
+from .data.models import AuthSettings, CatalogModel, ModelAlias, ModelAliasCandidate, utcnow
 from .vision_route import rewrite_json_model
 
 _ALIAS_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,126}$")
@@ -129,14 +129,20 @@ def get_alias(db: Session, alias_id: str | None) -> ModelAlias | None:
     )
 
 
-def resolve_alias(db: Session, model: str | None) -> AliasResolution | None:
+def resolve_alias(
+    db: Session,
+    model: str | None,
+    auth=None,
+) -> AliasResolution | None:
     row = get_alias(db, model)
     if row is None:
         return None
-    target = (row.target_model_id or "").strip()
+    from .fleet_follow import effective_alias_target
+
+    settings = auth if auth is not None else db.query(AuthSettings).first()
+    target, pref, _followed = effective_alias_target(db, settings, row)
     if not target:
         return None
-    pref = (row.preferred_source or "").strip().lower() or None
     return AliasResolution(
         alias_id=row.alias_id,
         target_model_id=target,
@@ -149,9 +155,10 @@ def rewrite_model_alias(
     body: bytes | None,
     *,
     asked: str | None,
+    auth=None,
 ) -> tuple[bytes | None, AliasResolution | None]:
     """Rewrite JSON body when asked id is a configured alias."""
-    resolved = resolve_alias(db, asked)
+    resolved = resolve_alias(db, asked, auth=auth)
     if resolved is None or not body:
         return body, None
     if asked and asked.strip() == resolved.target_model_id:
@@ -169,9 +176,9 @@ def apply_client_model_rewrites(
     """Apply auto-* then custom aliases. Returns (body, rewritten_id, preferred_source)."""
     from .auto_route import rewrite_auto_model
 
-    body, auto_to = rewrite_auto_model(body, asked=asked, auth=auth)
+    body, auto_to = rewrite_auto_model(body, asked=asked, auth=auth, db=db)
     next_ask = auto_to or asked
-    body, alias = rewrite_model_alias(db, body, asked=next_ask)
+    body, alias = rewrite_model_alias(db, body, asked=next_ask, auth=auth)
     rewritten = (alias.target_model_id if alias else None) or auto_to
     pref = alias.preferred_source if alias else None
     return body, rewritten, pref
@@ -351,18 +358,23 @@ def alias_list_entries(
     allow: set[str] | None = None,
     allowed_sources: set[str] | None = None,
     capacity_by_source: dict | None = None,
+    auth=None,
 ) -> list[dict]:
     """Synthetic /v1/models rows for enabled aliases."""
     from .data.source_capacity import SourceCapacity, attach_capacity
+    from .fleet_follow import effective_alias_target
 
+    settings = auth if auth is not None else db.query(AuthSettings).first()
     out: list[dict] = []
     for row in list_aliases(db, enabled_only=True):
         if not alias_visible_for_allow(row, allow=allow):
             continue
-        pref = (row.preferred_source or "").strip().lower()
+        configured = (row.target_model_id or "").strip()
+        target, pref_eff, followed = effective_alias_target(db, settings, row)
+        # Use effective preferred only (do not fall back to a stale DB pin).
+        pref = (pref_eff or "").strip().lower()
         if allowed_sources is not None and pref and pref not in allowed_sources:
             continue
-        target = (row.target_model_id or "").strip()
         if not target:
             continue
         cat = _catalog_row_for_target(db, target)
@@ -376,6 +388,8 @@ def alias_list_entries(
         desc = (row.description or "").strip()
         if row.show_backend:
             backend_bit = f"→ {target}"
+            if followed and configured and configured != target:
+                backend_bit = f"→ {target} (was {configured})"
             desc = f"{desc} {backend_bit}".strip() if desc else backend_bit
         entry: dict = {
             "id": row.alias_id,
@@ -383,6 +397,7 @@ def alias_list_entries(
             "owned_by": "onprem",
             "created": int((row.created_at or utcnow()).timestamp()),
             "description": desc or row.alias_id,
+            "resolved_model": target,
         }
         if cat is not None:
             from .data.catalog import (
