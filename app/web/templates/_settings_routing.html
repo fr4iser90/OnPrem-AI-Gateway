@@ -76,15 +76,39 @@
     </p>
     <div class="field field-gap-md">
       <label for="auto-default"><span class="mono">auto</span></label>
-      <input id="auto-default" type="text" name="auto_model_default" value="{{ auth.auto_model_default or '' }}" placeholder="optional (leave empty to disable)" autocomplete="off">
+      <select class="mono" id="auto-default" name="auto_model_default">
+        <option value="" {% if not auth.auto_model_default %}selected{% endif %}>— disabled —</option>
+        {% if auth.auto_model_default and auth.auto_model_default not in auto_chat_model_ids %}
+        <option value="{{ auth.auto_model_default }}" selected>{{ auth.auto_model_default }} (not in catalog)</option>
+        {% endif %}
+        {% for mid in auto_chat_model_ids %}
+        <option value="{{ mid }}" {% if auth.auto_model_default == mid %}selected{% endif %}>{{ mid }}</option>
+        {% endfor %}
+      </select>
     </div>
     <div class="field field-gap-md">
       <label for="auto-quality"><span class="mono">auto-quality</span></label>
-      <input id="auto-quality" type="text" name="auto_model_quality" value="{{ auth.auto_model_quality or '' }}" placeholder="optional (leave empty to disable)" autocomplete="off">
+      <select class="mono" id="auto-quality" name="auto_model_quality">
+        <option value="" {% if not auth.auto_model_quality %}selected{% endif %}>— disabled —</option>
+        {% if auth.auto_model_quality and auth.auto_model_quality not in auto_chat_model_ids %}
+        <option value="{{ auth.auto_model_quality }}" selected>{{ auth.auto_model_quality }} (not in catalog)</option>
+        {% endif %}
+        {% for mid in auto_chat_model_ids %}
+        <option value="{{ mid }}" {% if auth.auto_model_quality == mid %}selected{% endif %}>{{ mid }}</option>
+        {% endfor %}
+      </select>
     </div>
     <div class="field field-gap-md">
       <label for="auto-long"><span class="mono">auto-long</span></label>
-      <input id="auto-long" type="text" name="auto_model_long" value="{{ auth.auto_model_long or '' }}" placeholder="optional (leave empty to disable)" autocomplete="off">
+      <select class="mono" id="auto-long" name="auto_model_long">
+        <option value="" {% if not auth.auto_model_long %}selected{% endif %}>— disabled —</option>
+        {% if auth.auto_model_long and auth.auto_model_long not in auto_chat_model_ids %}
+        <option value="{{ auth.auto_model_long }}" selected>{{ auth.auto_model_long }} (not in catalog)</option>
+        {% endif %}
+        {% for mid in auto_chat_model_ids %}
+        <option value="{{ mid }}" {% if auth.auto_model_long == mid %}selected{% endif %}>{{ mid }}</option>
+        {% endfor %}
+      </select>
     </div>
     <button class="primary" type="submit">Save routing</button>
   </form>

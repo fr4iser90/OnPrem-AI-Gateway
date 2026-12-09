@@ -77,7 +77,10 @@ def _settings_page_context(
         observed_tok_s = observed_tokens_per_sec(db)
     weight_status = catalog_weight_suggestions(db)
     grant_ctx: dict = {}
+    auto_chat_model_ids: list[str] = []
     if auth is not None:
+        from ...model_aliases import alias_picker_meta
+
         grant_ctx = {
             "source_chips": source_chip_rows(db),
             "selected_services": display_default_sources(db),
@@ -86,6 +89,12 @@ def _settings_page_context(
             ),
             "selected_models": display_default_models(db),
         }
+        # Settings → Routing auto* dropdowns: enabled chat catalog ids only.
+        auto_chat_model_ids = sorted(
+            mid
+            for mid, meta in alias_picker_meta(db).items()
+            if (meta.get("kind") or "chat") == "chat"
+        )
 
     return {
         "user": user,
@@ -106,6 +115,7 @@ def _settings_page_context(
         "observed_tok_s": observed_tok_s,
         "weight_status": weight_status,
         "routing_strategies": routing_strategy_choices(),
+        "auto_chat_model_ids": auto_chat_model_ids,
         **grant_ctx,
     }
 

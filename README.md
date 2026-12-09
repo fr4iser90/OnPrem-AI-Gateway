@@ -1,6 +1,6 @@
 # OnPrem AI Gateway
 
-**Version:** [0.3.2](CHANGELOG.md) · early production (`0.x` — APIs and UX may still change)
+**Version:** [0.3.3](CHANGELOG.md) · early production (`0.x` — APIs and UX may still change)
 
 One front door for your **local** AI servers: chat, embeddings, speech-to-text, and text-to-speech — with login, API keys, access grants, and usage tracking.
 
@@ -184,7 +184,7 @@ Unknown, disabled, or missing `model` → clear error (`unknown_model` / `missin
 
 Aliases such as **`auto`**, **`auto-quality`**, **`auto-long`** can be configured under **Settings → Routing**.
 
-Health / version: `GET /healthz` → `{"status":"ok","version":"0.3.2"}`. Metrics: `GET /metrics`.
+Health / version: `GET /healthz` → `{"status":"ok","version":"0.3.3"}`. Metrics: `GET /metrics`.
 
 ---
 

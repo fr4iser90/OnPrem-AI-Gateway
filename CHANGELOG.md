@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.3] — 2026-12-09
+
+### Changed
+
+- Settings → Routing: `auto` / `auto-quality` / `auto-long` are catalog dropdowns (enabled chat models) instead of free text
+
 ## [0.3.2] — 2026-12-09
 
 ### Added
@@ -58,6 +64,7 @@ First tagged release. Early production: API and UI are usable; contracts may sti
 - Owner/user labels show email when username is still `pending-*`
 - Large JSON body model extraction for clients that send big chat payloads
 
+[0.3.3]: https://github.com/fr4iser90/LocalAI-GateWay/releases/tag/v0.3.3
 [0.3.2]: https://github.com/fr4iser90/LocalAI-GateWay/releases/tag/v0.3.2
 [0.3.1]: https://github.com/fr4iser90/LocalAI-GateWay/releases/tag/v0.3.1
 [0.3.0]: https://github.com/fr4iser90/LocalAI-GateWay/releases/tag/v0.3.0

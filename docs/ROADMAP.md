@@ -2,6 +2,10 @@
 
 Target audience: ~8 users (operator + colleagues + friends) on a homelab / small fleet.
 
+## [0.3.3] — shipped 2026-12-09
+
+`auto*` slots are catalog dropdowns. See [CHANGELOG.md](../CHANGELOG.md).
+
 ## [0.3.2] — shipped 2026-12-09
 
 Opt-in unknown chat model → `auto` fallback (Settings → Routing). See [CHANGELOG.md](../CHANGELOG.md).
