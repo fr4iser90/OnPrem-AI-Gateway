@@ -174,6 +174,7 @@ def _auth_check(client, *, uri: str, api_key: str | None = None, payload: dict |
         "/users",
         "/settings/access",
         "/settings/limits",
+        "/settings/usage",
         "/models",
         "/services",
         "/smtp",

@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from ...audit import write_audit
+from ...cost import CURRENCIES
 from ...data.backends import source_chip_rows, source_names
 from ...data.db import get_db
 from ...data.models import WebUser, Team
@@ -115,6 +116,7 @@ def _settings_page_context(
         "observed_tok_s": observed_tok_s,
         "weight_status": weight_status,
         "routing_strategies": routing_strategy_choices(),
+        "currency_choices": list(CURRENCIES),
         "auto_chat_model_ids": auto_chat_model_ids,
         **grant_ctx,
     }
@@ -149,6 +151,15 @@ def settings_limits_page(
     user: Annotated[WebUser, Depends(require_platform_admin)],
 ):
     return _render_settings(request, db, user, "limits")
+
+
+@router.get("/settings/usage", response_class=HTMLResponse)
+def settings_usage_page(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[WebUser, Depends(require_platform_admin)],
+):
+    return _render_settings(request, db, user, "usage")
 
 
 @router.get("/settings/routing", response_class=HTMLResponse)
@@ -285,6 +296,47 @@ def settings_limits_save(
     )
     db.commit()
     return _settings_redirect(request, "limits", "Limits & budget saved.")
+
+
+@router.post("/settings/usage")
+def settings_usage_save(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[WebUser, Depends(require_platform_admin)],
+    cost_display_enabled: str = Form(""),
+    currency: str = Form("EUR"),
+    price_per_kwh: str = Form("0.30"),
+):
+    from ..accounts import get_auth_settings
+
+    from ...cost import clamp_price_per_kwh, normalize_currency
+
+    auth = get_auth_settings(db)
+    new_price = clamp_price_per_kwh(price_per_kwh)
+    new_currency = normalize_currency(currency)
+    tariff_changed = (new_price, new_currency) != (
+        clamp_price_per_kwh(auth.price_per_kwh),
+        normalize_currency(auth.currency),
+    )
+    auth.cost_display_enabled = cost_display_enabled == "on"
+    auth.price_per_kwh = new_price
+    auth.currency = new_currency
+    if tariff_changed:
+        # History keeps its snapshotted price; the version marks the tariff change.
+        auth.pricing_version += 1
+    write_audit(
+        db,
+        actor=user,
+        action="settings.usage",
+        entity_type="auth_settings",
+        entity_id=auth.id,
+        detail=(
+            f"enabled={auth.cost_display_enabled} price={auth.price_per_kwh} "
+            f"currency={auth.currency} version={auth.pricing_version}"
+        ),
+    )
+    db.commit()
+    return _settings_redirect(request, "usage", "Usage & cost saved.")
 
 
 @router.post("/settings/routing")

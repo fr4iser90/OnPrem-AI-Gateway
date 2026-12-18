@@ -1,0 +1,24 @@
+<section class="panel">
+  <h2>Usage &amp; cost</h2>
+  <p class="muted mt-0">Estimated cost equivalents turn token and energy usage into a currency figure. This is a transparency aid — not billing, no payment processing.</p>
+  <form method="post" action="/settings/usage">
+    <div class="checkboxes checkboxes-block">
+      <label><input type="checkbox" name="cost_display_enabled" {% if auth.cost_display_enabled %}checked{% endif %}> Show estimated cost equivalents in usage views</label>
+    </div>
+    <div class="field field-gap-md field--sm">
+      <label>Currency</label>
+      <select name="currency">
+        {% for code in currency_choices %}
+        <option value="{{ code }}" {% if auth.currency == code %}selected{% endif %}>{{ code }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field field-gap-md field--sm">
+      <label>Electricity price per kWh</label>
+      <input type="number" name="price_per_kwh" step="0.01" min="0" max="10" value="{{ '%.2f'|format(auth.price_per_kwh) }}">
+    </div>
+    <p class="muted text-sm">Cost = watt-hours ÷ 1000 × price per kWh. Requests without metering data stay blank — no number is invented.</p>
+    <p class="muted text-sm">Tariff version {{ auth.pricing_version }}: changing the price or currency only affects new requests; recorded usage keeps its snapshotted price.</p>
+    <button class="primary field-gap-md" type="submit">Save usage &amp; cost</button>
+  </form>
+</section>

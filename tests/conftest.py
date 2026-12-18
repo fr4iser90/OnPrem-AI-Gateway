@@ -23,6 +23,9 @@ def data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("ADMIN_BOOTSTRAP_PASSWORD", BOOTSTRAP_PASSWORD)
     monkeypatch.setenv("DOMAIN", TEST_DOMAIN)
     monkeypatch.setenv("TEMP_GUARD_DISABLED", "true")
+    # Developer shells may export PUBLIC_HOST (Traefik setups) → Secure session
+    # cookie → TestClient (http://testserver) never resends it → logins break.
+    monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
     from app.config import get_settings
 
     get_settings.cache_clear()

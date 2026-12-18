@@ -510,6 +510,12 @@ class AuthSettings(Base):
     pool_tokens_per_sec: Mapped[float] = mapped_column(Float, default=50.0)
     # Off by default: budget charge = tokens. On: Models → factor may scale charge only.
     pool_model_weights_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Cost equivalents (transparency, not billing). The tariff in effect is
+    # snapshotted onto each usage event, so price changes never reprice history.
+    cost_display_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    currency: Mapped[str] = mapped_column(String(8), default="EUR")
+    price_per_kwh: Mapped[float] = mapped_column(Float, default=0.30)
+    pricing_version: Mapped[int] = mapped_column(Integer, default=1)
     # Before proxy: capability-driven upstream check → 503 (strict, no fail-open).
     preflight_upstream: Mapped[bool] = mapped_column(Boolean, default=True)
     # Among tied catalog matches: pick source with most idle capacity (cached probe).

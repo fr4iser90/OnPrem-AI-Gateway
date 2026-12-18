@@ -94,6 +94,7 @@ PAGE_KIND: dict[str, str] = {
     "_settings_subnav.html": "fragment",
     "_settings_access.html": "fragment",
     "_settings_limits.html": "fragment",
+    "_settings_usage.html": "fragment",
     "_settings_routing.html": "fragment",
     "_settings_privacy.html": "fragment",
     "_settings_system.html": "fragment",

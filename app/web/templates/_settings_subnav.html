@@ -1,6 +1,7 @@
 <nav class="subnav settings-tabs" aria-label="Settings sections">
   <a href="/settings/access" class="{{ 'is-active' if settings_tab|default('') == 'access' else '' }}"{% if settings_tab|default('') == 'access' %} aria-current="page"{% endif %}>Access &amp; users</a>
   <a href="/settings/limits" class="{{ 'is-active' if settings_tab|default('') == 'limits' else '' }}"{% if settings_tab|default('') == 'limits' %} aria-current="page"{% endif %}>Limits &amp; budget</a>
+  <a href="/settings/usage" class="{{ 'is-active' if settings_tab|default('') == 'usage' else '' }}"{% if settings_tab|default('') == 'usage' %} aria-current="page"{% endif %}>Usage &amp; cost</a>
   <a href="/settings/routing" class="{{ 'is-active' if settings_tab|default('') == 'routing' else '' }}"{% if settings_tab|default('') == 'routing' %} aria-current="page"{% endif %}>Routing</a>
   <a href="/settings/privacy" class="{{ 'is-active' if settings_tab|default('') == 'privacy' else '' }}"{% if settings_tab|default('') == 'privacy' %} aria-current="page"{% endif %}>Data &amp; privacy</a>
   <a href="/settings/system" class="{{ 'is-active' if settings_tab|default('') == 'system' else '' }}"{% if settings_tab|default('') == 'system' %} aria-current="page"{% endif %}>OnPrem AI Gateway info</a>
