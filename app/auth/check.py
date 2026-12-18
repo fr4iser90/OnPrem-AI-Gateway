@@ -310,6 +310,7 @@ def log_usage(
         watts=watts,
         watt_hours=watt_hours,
         power_status=(power_status or "")[:32],
+        cost_status="unavailable",
         pool_cost=pool_cost,
         is_demo=False,
     )

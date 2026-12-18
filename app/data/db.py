@@ -86,6 +86,9 @@ def _ensure_columns(eng) -> None:
             ("power_status", "VARCHAR(32) DEFAULT ''"),
             ("pp_tok_s", "FLOAT"),
             ("tg_tok_s", "FLOAT"),
+            ("cost_price_per_kwh", "FLOAT"),
+            ("cost_eur", "FLOAT"),
+            ("cost_status", "VARCHAR(16) DEFAULT ''"),
         ],
         "usage_daily": [
             ("tokens_in", "INTEGER DEFAULT 0"),
@@ -95,6 +98,7 @@ def _ensure_columns(eng) -> None:
             ("latency_sum_ms", "FLOAT DEFAULT 0"),
             ("latency_count", "INTEGER DEFAULT 0"),
             ("watt_hours", "FLOAT DEFAULT 0"),
+            ("cost_eur", "FLOAT DEFAULT 0"),
             ("pool_cost", "FLOAT DEFAULT 0"),
         ],
         "api_keys": [

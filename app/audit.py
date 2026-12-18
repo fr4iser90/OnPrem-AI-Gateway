@@ -7,6 +7,13 @@ import httpx
 from sqlalchemy.orm import Session
 
 from .config import get_settings
+from .cost import (
+    STATUS_ESTIMATED,
+    STATUS_METERED,
+    STATUS_UNAVAILABLE,
+    estimate_cost,
+    price_snapshot,
+)
 from .crypto_util import hash_audit_chain
 from .data.models import AlertConfig, AuditLog, UsageDaily, UsageEvent, utcnow
 from .auth.rate_limit import rate_limiter
@@ -238,6 +245,7 @@ def finalize_usage_metering(
     if ev is None:
         return
     prev_wh = float(ev.watt_hours or 0)
+    prev_cost = float(ev.cost_eur) if ev.cost_eur is not None else None
     prev_dur = ev.duration_ms
     prev_in = ev.tokens_in
     prev_out = ev.tokens_out
@@ -258,6 +266,22 @@ def finalize_usage_metering(
         ev.power_status = "metered"
     if upstream_status is not None:
         ev.status = int(upstream_status)
+
+    # Cost snapshot: freeze the tariff in effect now. Later tariff changes
+    # only affect new events — history keeps these values.
+    from .web.accounts import get_auth_settings
+
+    price, _currency, _version = price_snapshot(get_auth_settings(db))
+    new_cost = estimate_cost(watt_hours, price)
+    ev.cost_price_per_kwh = price
+    ev.cost_eur = new_cost
+    if watt_hours is None or watt_hours < 0:
+        ev.cost_status = STATUS_UNAVAILABLE
+    elif ev.power_status == STATUS_METERED:
+        ev.cost_status = STATUS_METERED
+    else:
+        # Wh without probe samples — TDP/token fallback path (0.4 P1).
+        ev.cost_status = STATUS_ESTIMATED
 
     day = utcnow().date()
     if ev.created_at is not None:
@@ -281,6 +305,10 @@ def finalize_usage_metering(
     )
     if row is not None:
         row.watt_hours = max(0.0, float(row.watt_hours or 0) - prev_wh + float(watt_hours or 0))
+        row.cost_eur = max(
+            0.0,
+            float(row.cost_eur or 0) - float(prev_cost or 0) + float(new_cost or 0),
+        )
         if tokens_in is not None:
             row.tokens_in = max(0, int(row.tokens_in or 0) - int(prev_in or 0) + int(tokens_in))
         if tokens_out is not None:

@@ -251,6 +251,12 @@ class UsageEvent(Base):
     # llama.cpp timings / derived throughput (tok/s)
     pp_tok_s: Mapped[float | None] = mapped_column(Float, nullable=True)
     tg_tok_s: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Cost snapshot (0.4): tariff in effect when metering finalized, plus the
+    # resulting cost equivalent in the configured currency. Never recomputed
+    # from the current tariff — history keeps its snapshot.
+    cost_price_per_kwh: Mapped[float | None] = mapped_column(Float, nullable=True)
+    cost_eur: Mapped[float | None] = mapped_column(Float, nullable=True)
+    cost_status: Mapped[str] = mapped_column(String(16), default="")
     pool_cost: Mapped[float | None] = mapped_column(Float, nullable=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
 
@@ -286,6 +292,7 @@ class UsageDaily(Base):
     latency_sum_ms: Mapped[float] = mapped_column(Float, default=0.0)
     latency_count: Mapped[int] = mapped_column(Integer, default=0)
     watt_hours: Mapped[float] = mapped_column(Float, default=0.0)
+    cost_eur: Mapped[float] = mapped_column(Float, default=0.0)
     pool_cost: Mapped[float] = mapped_column(Float, default=0.0)
 
 
