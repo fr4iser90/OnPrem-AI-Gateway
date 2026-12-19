@@ -12,7 +12,16 @@ from sqlalchemy.orm import Session, joinedload
 from ..audit import bump_usage_daily, check_quota_alert, maybe_alert
 from ..config import MODEL_CHECK_KINDS, MODEL_REQUIRED_KINDS, get_settings
 from ..data.db import hash_api_key
-from ..data.models import WebUser, ApiKey, ModelLimit, Team, UsageDaily, UsageEvent, utcnow
+from ..data.models import (
+    WebUser,
+    ApiKey,
+    ModelLimit,
+    Team,
+    UsageDaily,
+    UsageEvent,
+    dt_is_past,
+    utcnow,
+)
 from .concurrency import ConcurrencyLease, release_concurrency_lease
 from .priority import priority_gate
 from .rate_limit import rate_limiter
@@ -417,7 +426,7 @@ def authorize(
     if api_key is None or not api_key.is_active:
         return _fail(401, "invalid_api_key")
 
-    if api_key.expires_at and api_key.expires_at < utcnow():
+    if dt_is_past(api_key.expires_at):
         return _fail(401, "expired_api_key", api_key)
 
     if service not in _services_for_key(api_key, db):

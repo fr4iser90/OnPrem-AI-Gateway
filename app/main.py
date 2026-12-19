@@ -379,7 +379,7 @@ def create_app() -> FastAPI:
             models_visible_for_key,
             openai_models_payload,
         )
-        from .data.models import utcnow
+        from .data.models import dt_is_past
 
         raw_key = request.headers.get("x-api-key") or ""
         auth = request.headers.get("authorization") or ""
@@ -388,7 +388,7 @@ def create_app() -> FastAPI:
         api_key = load_api_key(db, raw_key)
         if api_key is None:
             return JSONResponse({"error": "unauthorized"}, status_code=401)
-        if api_key.expires_at and api_key.expires_at < utcnow():
+        if dt_is_past(api_key.expires_at):
             return JSONResponse({"error": "expired_api_key"}, status_code=401)
         rows = models_visible_for_key(
             db,
@@ -461,6 +461,32 @@ def create_app() -> FastAPI:
             extra = [a for a in aliases if a["id"] not in seen]
             payload["data"] = extra + list(payload.get("data") or [])
         return payload
+
+    @app.get("/v1/usage")
+    def onprem_usage(
+        request: Request,
+        db: Session = Depends(get_db),
+        days: int = 7,
+    ):
+        """Self-service usage & cost summary for the calling API key (0.4).
+
+        Scoped to the key's own usage; cost values are the frozen per-event
+        snapshots (transparency estimate, not billing).
+        """
+        from .data.catalog import load_api_key
+        from .data.models import dt_is_past
+        from .stats import usage_summary_for_key
+
+        raw_key = request.headers.get("x-api-key") or ""
+        auth_hdr = request.headers.get("authorization") or ""
+        if not raw_key and auth_hdr.lower().startswith("bearer "):
+            raw_key = auth_hdr[7:].strip()
+        api_key = load_api_key(db, raw_key)
+        if api_key is None:
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+        if dt_is_past(api_key.expires_at):
+            return JSONResponse({"error": "expired_api_key"}, status_code=401)
+        return JSONResponse(usage_summary_for_key(db, api_key, days=days))
 
     @app.api_route("/v1/auth/check", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"])
     async def auth_check(request: Request, db: Session = Depends(get_db)):

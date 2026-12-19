@@ -51,6 +51,7 @@ Your laptop / app  ──►  OnPrem AI Gateway  ──►  llama.cpp / Ollama /
 - **Routing by `model`** — request says which model; gateway picks the matching enabled source (no silent dump onto another box)
 - **Chat · embed · STT · TTS** — path selects the kind of service; backends stay on your network
 - **Optional teams**, rate/concurrency limits, daily quotas, usage views
+- **Self-service usage API** — `GET /v1/usage` with your own API key: watt-hours + cost equivalents per period (cost display is opt-in)
 - **Optional GPU thermal guard** — pause traffic when a source host runs too hot (sidecar)
 - **Welcome mail / invites** — optional SMTP for new users (keys still shared out of band — copy once)
 

@@ -17,7 +17,16 @@ from ..crypto_util import encrypt_secret
 from ..data.db import get_db, hash_password, verify_password
 from ..password_policy import policy_for_template, validate_new_password
 from ..mailer import MailError, send_mail, smtp_ready, get_smtp
-from ..data.models import WebUser, AuthSettings, PasswordResetToken, SmtpConfig, Team, TeamMember, utcnow
+from ..data.models import (
+    WebUser,
+    AuthSettings,
+    PasswordResetToken,
+    SmtpConfig,
+    Team,
+    TeamMember,
+    dt_is_past,
+    utcnow,
+)
 from .session import Forbidden, require_platform_admin, require_user, current_user
 from .templating import make_templates
 
@@ -559,7 +568,7 @@ def reset_submit(
     if (
         row is None
         or row.used_at is not None
-        or row.expires_at < utcnow()
+        or dt_is_past(row.expires_at)
     ):
         return templates.TemplateResponse(
             request,

@@ -9,7 +9,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
-from .data.models import UsageEvent, utcnow
+from .cost import STATUS_ESTIMATED, STATUS_METERED, STATUS_UNAVAILABLE, price_snapshot
+from .data.models import UsageDaily, UsageEvent, utcnow
 
 
 def display_zone(name: str | None = None) -> ZoneInfo:
@@ -459,6 +460,115 @@ def cost_by_source(
     ]
     out.sort(key=lambda r: (-r["cost"], -r["ok_count"], r["service"]))
     return out
+
+
+def usage_summary_for_key(db: Session, api_key, *, days: int = 7) -> dict:
+    """Self-service usage & cost summary for one API key (GET /v1/usage).
+
+    Built from usage_daily pre-aggregates; totals sum the frozen per-event
+    cost snapshots. The metering mix counts ok events by cost_status so
+    callers can see how much of the number is measured vs estimated.
+    """
+    days = max(1, min(int(days), 365))
+    since = utcnow() - timedelta(days=days)
+    day_cut = since.date()
+    rows = (
+        db.query(UsageDaily)
+        .filter(UsageDaily.api_key_id == api_key.id, UsageDaily.day >= day_cut)
+        .all()
+    )
+
+    totals = {
+        "requests": 0,
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "watt_hours": 0.0,
+        "cost": 0.0,
+    }
+    by_day: dict[str, dict] = {}
+    by_model: dict[str, dict] = {}
+    for r in rows:
+        ok = int(r.ok_count or 0)
+        tin = int(r.tokens_in or 0)
+        tout = int(r.tokens_out or 0)
+        wh = float(r.watt_hours or 0)
+        cost = float(r.cost_eur or 0)
+        totals["requests"] += ok
+        totals["tokens_in"] += tin
+        totals["tokens_out"] += tout
+        totals["watt_hours"] += wh
+        totals["cost"] += cost
+
+        dkey = r.day.isoformat() if hasattr(r.day, "isoformat") else str(r.day)
+        d = by_day.setdefault(
+            dkey,
+            {"day": dkey, "requests": 0, "tokens_in": 0, "tokens_out": 0,
+             "watt_hours": 0.0, "cost": 0.0},
+        )
+        d["requests"] += ok
+        d["tokens_in"] += tin
+        d["tokens_out"] += tout
+        d["watt_hours"] += wh
+        d["cost"] += cost
+
+        mkey = (r.model or "").strip() or "(none)"
+        m = by_model.setdefault(
+            mkey, {"model": mkey, "requests": 0, "watt_hours": 0.0, "cost": 0.0}
+        )
+        m["requests"] += ok
+        m["watt_hours"] += wh
+        m["cost"] += cost
+
+    status_rows = (
+        db.query(UsageEvent.cost_status, func.count(UsageEvent.id))
+        .filter(
+            UsageEvent.api_key_id == api_key.id,
+            UsageEvent.created_at >= since,
+            UsageEvent.result == "ok",
+        )
+        .group_by(UsageEvent.cost_status)
+        .all()
+    )
+    metering = {STATUS_METERED: 0, STATUS_ESTIMATED: 0, STATUS_UNAVAILABLE: 0}
+    for st, n in status_rows:
+        key = (st or "").strip() or STATUS_UNAVAILABLE
+        metering[key] = metering.get(key, 0) + int(n or 0)
+
+    from .web.accounts import get_auth_settings
+
+    price, currency, version = price_snapshot(get_auth_settings(db))
+
+    for d in by_day.values():
+        d["watt_hours"] = round(d["watt_hours"], 4)
+        d["cost"] = round(d["cost"], 6)
+    for m in by_model.values():
+        m["watt_hours"] = round(m["watt_hours"], 4)
+        m["cost"] = round(m["cost"], 6)
+
+    return {
+        "window": {"range": f"{days}d", "days": days, "from": since.isoformat()},
+        "scope": "api_key",
+        "api_key_label": api_key.label,
+        "currency": currency,
+        "price_per_kwh": price,
+        "pricing_version": version,
+        "totals": {
+            "requests": totals["requests"],
+            "tokens_in": totals["tokens_in"],
+            "tokens_out": totals["tokens_out"],
+            "watt_hours": round(totals["watt_hours"], 4),
+            "cost": round(totals["cost"], 6),
+        },
+        "metering": metering,
+        "by_day": sorted(by_day.values(), key=lambda r: r["day"], reverse=True),
+        "by_model": sorted(
+            by_model.values(), key=lambda r: (-r["cost"], -r["requests"], r["model"])
+        )[:20],
+        "note": (
+            "Cost equivalents are transparency estimates (energy × tariff), "
+            "not billing. Events before 0.4.0 carry no cost snapshot."
+        ),
+    }
 
 
 def model_perf_averages(

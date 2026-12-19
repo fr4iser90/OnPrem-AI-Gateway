@@ -30,6 +30,16 @@
       <div class="pulse-kpi-value" title="Estimated GPU energy for your keys">{% if watt_hours_week is defined and watt_hours_week %}{{ '%.2f'|format(watt_hours_week) }}{% else %}—{% endif %}</div>
     </div>
     {% endif %}
+    {% if auth is defined and auth and auth.cost_display_enabled %}
+    <div>
+      <div class="pulse-kpi-label">Cost equivalent · 24h</div>
+      <div class="pulse-kpi-value" title="Sum of per-request cost snapshots (energy × tariff) — estimate, not billing">{% if cost_day %}{{ format_money(cost_day, auth.currency) }}{% else %}—{% endif %}</div>
+    </div>
+    <div>
+      <div class="pulse-kpi-label">Cost equivalent · 7d</div>
+      <div class="pulse-kpi-value" title="Sum of per-request cost snapshots (energy × tariff) — estimate, not billing">{% if cost_week %}{{ format_money(cost_week, auth.currency) }}{% else %}—{% endif %}</div>
+    </div>
+    {% endif %}
   </div>
   {{ chart_pulse | safe }}
   <p class="pulse-foot">Throughput · last 60 minutes</p>

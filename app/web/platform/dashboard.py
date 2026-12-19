@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from ...data.backends import hardware_labels
 from ...data.db import get_db
 from ...data.models import WebUser, ApiKey, Team, utcnow
+from ..accounts import get_auth_settings
 from ..dashboard_ops import attention_items, fleet_statuses, fleet_summary
 from ..session import require_user
 from .setup import _wizard_or_next
@@ -95,6 +96,9 @@ def dashboard(
             "tokens_in": day["tokens_in"],
             "watt_hours_day": day["watt_hours"],
             "watt_hours_week": week["watt_hours"],
+            "cost_day": day["cost"],
+            "cost_week": week["cost"],
+            "auth": get_auth_settings(db),
             "energy_by_key": energy_keys,
             "energy_by_owner": energy_owners,
             "latency_p95": day["latency_p95"],

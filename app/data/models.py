@@ -22,6 +22,19 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def dt_is_past(dt: datetime | None) -> bool:
+    """True when dt is set and lies in the past.
+
+    SQLite hands back naive datetimes while utcnow() is aware — comparing
+    them directly raises TypeError, so normalize to UTC first.
+    """
+    if dt is None:
+        return False
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt < utcnow()
+
+
 class Base(DeclarativeBase):
     pass
 

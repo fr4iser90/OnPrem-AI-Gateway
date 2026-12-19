@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from ...data.db import get_db
 from ...data.models import WebUser, ApiKey
+from ..accounts import get_auth_settings
 from ..session import require_user, scope_keys_query
 from ..shared import api_base_for_ui, templates, _teams_on
 
@@ -64,6 +65,9 @@ def me_page(
             ),
             "watt_hours_day": day["watt_hours"],
             "watt_hours_week": week["watt_hours"],
+            "cost_day": day["cost"],
+            "cost_week": week["cost"],
+            "auth": get_auth_settings(db),
             "gpu_power_enabled": gpu_on,
             "nav": "me",
             "is_admin": user.is_platform_admin,
