@@ -346,6 +346,30 @@ def _should_fire(key: str, cooldown_s: float = 300.0) -> bool:
         return True
 
 
+def _quota_thresholds(cfg: AlertConfig | None) -> list[int]:
+    """Warn thresholds in effect: the PR 7 list, else the legacy single knob.
+
+    Empty/garbage list falls back to ``quota_warn_pct`` (default 80) so
+    existing installs keep firing exactly where they did before.
+    """
+    raw = ((getattr(cfg, "quota_warn_pcts", "") or "") if cfg is not None else "").strip()
+    out: list[int] = []
+    for part in raw.split(","):
+        p = part.strip()
+        if not p:
+            continue
+        try:
+            v = int(p)
+        except ValueError:
+            continue
+        if 1 <= v <= 100 and v not in out:
+            out.append(v)
+    if out:
+        return sorted(out)
+    legacy = int(getattr(cfg, "quota_warn_pct", 0) or 0) if cfg is not None else 0
+    return [legacy if 1 <= legacy <= 100 else 80]
+
+
 def maybe_alert(
     db: Session,
     *,
@@ -368,8 +392,9 @@ def maybe_alert(
         return
     if event == "admission" and not getattr(cfg, "alert_on_admission", False):
         return
-    if event == "quota" and quota_pct is not None and quota_pct < cfg.quota_warn_pct:
-        return
+    if event == "quota" and quota_pct is not None:
+        if not any(quota_pct >= t for t in _quota_thresholds(cfg)):
+            return
     if not _should_fire(f"{event}:{message[:80]}"):
         return
     payload = {"text": f"[OnPrem AI Gateway] {event}: {message}", "event": event, "message": message}
@@ -377,6 +402,72 @@ def maybe_alert(
         httpx.post(cfg.webhook_url.strip(), json=payload, timeout=3.0)
     except Exception:
         pass
+
+
+def _quota_mail_plan(
+    db: Session, *, user_id: int | None, label: str, message: str, threshold: int
+) -> tuple[str, str, str] | None:
+    """(to_email, subject, body) when the owner opted into quota mail — else None.
+
+    Cooldown keys on label + threshold (not the live pct) so a user climbing
+    past 80 → 95 % gets one notice per tier, not one per request.
+    """
+    if not user_id:
+        return None
+    from .data.models import WebUser
+    from .mailer import get_smtp, smtp_ready
+
+    owner = db.get(WebUser, user_id)
+    if owner is None or not bool(getattr(owner, "notify_quota_email", False)):
+        return None
+    email = (owner.email or "").strip()
+    if not email:
+        return None
+    if not smtp_ready(get_smtp(db)):
+        return None
+    if not _should_fire(f"mail:quota:{label}:{threshold}"):
+        return None
+    subject = "[OnPrem AI Gateway] quota warning"
+    body = (
+        "Hi,\n\n"
+        "one of your quotas crossed a warning threshold on OnPrem AI Gateway:\n\n"
+        f"  key: {label or '(unknown)'}\n"
+        f"  {message}\n\n"
+        "You receive this because you opted in on your Overview page.\n"
+        "While you stay above a threshold this notice repeats at most every\n"
+        "5 minutes per threshold. Thresholds are configured by your admin\n"
+        "under Settings → Alerts.\n\n"
+        "-- OnPrem AI Gateway"
+    )
+    return email, subject, body
+
+
+def _maybe_quota_mail(
+    db: Session, *, user_id: int | None, label: str, message: str, threshold: int
+) -> None:
+    plan = _quota_mail_plan(
+        db, user_id=user_id, label=label, message=message, threshold=threshold
+    )
+    if plan is None:
+        return
+    email, subject, body = plan
+    # SMTP blocks for seconds — never on the request path. The worker opens
+    # its own session; the request session dies with the request.
+    import threading
+
+    from .data.db import SessionLocal
+    from .mailer import send_mail
+
+    def _send() -> None:
+        sdb = SessionLocal()
+        try:
+            send_mail(sdb, to_email=email, subject=subject, body_text=body)
+        except Exception:
+            pass  # same posture as webhook delivery: best effort, silent
+        finally:
+            sdb.close()
+
+    threading.Thread(target=_send, daemon=True).start()
 
 
 def check_quota_alert(
@@ -400,9 +491,13 @@ def check_quota_alert(
     )
     if pct is None:
         return
-    maybe_alert(
-        db,
-        event="quota",
-        message=f"key={label} usage={pct:.0f}% of daily quota",
-        quota_pct=pct,
-    )
+    # Fire on the highest threshold crossed (PR 7: 50/80/100 list). One
+    # message per request keeps webhook + mail from double-firing per tier.
+    cfg = db.query(AlertConfig).first()
+    crossed = [t for t in _quota_thresholds(cfg) if pct >= t]
+    if not crossed:
+        return
+    top = max(crossed)
+    message = f"key={label} usage={pct:.0f}% of daily quota (warn ≥{top}%)"
+    maybe_alert(db, event="quota", message=message, quota_pct=pct)
+    _maybe_quota_mail(db, user_id=user_id, label=label, message=message, threshold=top)

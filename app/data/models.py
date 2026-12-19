@@ -61,6 +61,9 @@ class WebUser(Base):
     pool_window_start: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Opt-in mail notice when one of this user's quotas crosses a warn
+    # threshold (PR 7). Needs an email on file + SMTP configured.
+    notify_quota_email: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     memberships: Mapped[list[TeamMember]] = relationship(back_populates="user")
@@ -338,6 +341,9 @@ class AlertConfig(Base):
     alert_on_source_down: Mapped[bool] = mapped_column(Boolean, default=True)
     alert_on_admission: Mapped[bool] = mapped_column(Boolean, default=False)
     quota_warn_pct: Mapped[int] = mapped_column(Integer, default=80)
+    # Comma-separated warn thresholds (PR 7), e.g. "50,80,100". Empty → the
+    # legacy single quota_warn_pct above (existing installs keep their value).
+    quota_warn_pcts: Mapped[str] = mapped_column(String(64), default="50,80,100")
 
 
 class SmtpConfig(Base):

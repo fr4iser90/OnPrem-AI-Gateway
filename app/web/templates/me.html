@@ -165,4 +165,30 @@
   {% endif %}
 </section>
 {% endif %}
+
+<section class="panel" id="notifications">
+  <div class="panel-head">
+    <div class="panel-head-text">
+      <h2>Notifications</h2>
+      <p class="panel-sub">Email notice when one of your quotas crosses a warn threshold (thresholds: admin → Alerts).</p>
+    </div>
+  </div>
+  {% if not user.email %}
+  <p class="muted">No email on file — add one under <a href="/account">Account</a> and the opt-in appears here.</p>
+  {% elif not smtp_ok %}
+  <p class="muted">SMTP is not configured yet — an admin needs to set it up (SMTP page) before mail notices can go out.</p>
+  {% else %}
+  <form method="post" action="/me/notify">
+    <div class="checkboxes">
+      <label>
+        <input type="checkbox" name="notify_quota_email" {% if user.notify_quota_email %}checked{% endif %}>
+        Email me at <span class="mono">{{ user.email }}</span> when I hit a quota warning
+      </label>
+    </div>
+    <div class="actions">
+      <input class="primary" type="submit" value="Save">
+    </div>
+  </form>
+  {% endif %}
+</section>
 {% endblock %}

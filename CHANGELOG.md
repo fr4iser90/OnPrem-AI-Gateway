@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Setup checklist on the ops dashboard** (0.4 PR 6): the existing `setup_status()` steps (sources / models / key / grants) render as a "Finish setup" panel whenever steps are still open — the checklist survives the wizard instead of vanishing with it
 - **User month dashboard on /me** (0.4 PR 6): calendar-month cards (requests, tokens in/out, energy, cost equivalent) with ▲/▼ deltas vs. the previous month, top-models table with energy/cost columns, per-key breakdown, and remaining token budget — all built cheaply from the `usage_daily` pre-aggregates (`stats.month_summary`), cost gated behind the same opt-in as everywhere else
 - **Honest empty states** (0.4 PR 6): "No traffic yet" panel on the ops dashboard and "No requests this month yet" on /me — next steps instead of blank charts
+- **Quota warn thresholds 50/80/100** (0.4 PR 7): Settings → Alerts gains a comma-separated threshold list — a warning fires when the highest crossed threshold changes (webhook cooldown unchanged). Existing installs keep their legacy single `quota_warn_pct` until a list is saved (additive migration, empty list = legacy behavior)
+- **Per-user quota email notices** (0.4 PR 7): opt-in checkbox on the Overview (/me) Notifications panel — when SMTP is configured and the user has an email, crossing a threshold sends a mail (cooldown per key + threshold, sent off the request path). Admin keys without owner stay webhook-only
 
 ## [0.4.0] — 2026-12-19
 

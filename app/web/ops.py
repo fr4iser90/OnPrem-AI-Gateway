@@ -137,14 +137,38 @@ async def alerts_save(
     cfg.alert_on_thermal = form.get("alert_on_thermal") == "on"
     cfg.alert_on_source_down = form.get("alert_on_source_down") == "on"
     cfg.alert_on_admission = form.get("alert_on_admission") == "on"
-    cfg.quota_warn_pct = int(form.get("quota_warn_pct") or 80)
+
+    def _pcts_list(raw) -> str:
+        out: list[int] = []
+        for part in str(raw or "").split(","):
+            p = part.strip()
+            if not p:
+                continue
+            try:
+                v = int(p)
+            except ValueError:
+                continue
+            if 1 <= v <= 100 and v not in out:
+                out.append(v)
+        return ",".join(str(v) for v in sorted(out))
+
+    cfg.quota_warn_pcts = _pcts_list(form.get("quota_warn_pcts"))
+    raw_pct = str(form.get("quota_warn_pct") or "").strip()
+    if raw_pct:
+        try:
+            cfg.quota_warn_pct = max(1, min(100, int(raw_pct)))
+        except ValueError:
+            pass  # garbage → keep the stored legacy value
     write_audit(
         db,
         actor=user,
         action="alerts.update",
         entity_type="alert_config",
         entity_id=cfg.id or 0,
-        detail=f"enabled={cfg.enabled} url_set={bool(cfg.webhook_url)}",
+        detail=(
+            f"enabled={cfg.enabled} url_set={bool(cfg.webhook_url)} "
+            f"pcts={cfg.quota_warn_pcts or 'legacy'}"
+        ),
     )
     db.commit()
     return RedirectResponse("/alerts", status_code=303)

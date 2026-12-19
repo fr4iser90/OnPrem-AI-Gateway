@@ -67,6 +67,7 @@ def _ensure_columns(eng) -> None:
             ("pool_limit", "INTEGER"),
             ("pool_used", "FLOAT DEFAULT 0"),
             ("pool_window_start", "DATETIME"),
+            ("notify_quota_email", "BOOLEAN DEFAULT 0"),
         ],
         "teams": [
             ("daily_quota", "INTEGER"),
@@ -158,6 +159,9 @@ def _ensure_columns(eng) -> None:
             ("alert_on_thermal", "BOOLEAN DEFAULT 1"),
             ("alert_on_source_down", "BOOLEAN DEFAULT 1"),
             ("alert_on_admission", "BOOLEAN DEFAULT 0"),
+            # DEFAULT '' keeps existing installs on their legacy single
+            # quota_warn_pct until an admin saves a new threshold list.
+            ("quota_warn_pcts", "VARCHAR(64) DEFAULT ''"),
         ],
         "backend_config": [
             ("chat", "VARCHAR(255) DEFAULT ''"),

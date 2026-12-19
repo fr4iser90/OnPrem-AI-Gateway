@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session, joinedload
 
 from ...data.db import get_db
@@ -13,6 +13,24 @@ from ..session import require_user, scope_keys_query
 from ..shared import api_base_for_ui, templates, _teams_on
 
 router = APIRouter()
+
+
+@router.post("/me/notify")
+def me_notify(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[WebUser, Depends(require_user)],
+    notify_quota_email: str | None = Form(None),
+):
+    """Self-service opt-in for quota-warning mail (PR 7)."""
+    user.notify_quota_email = notify_quota_email is not None
+    db.commit()
+    request.session["flash_ok"] = (
+        "Quota-warning emails on."
+        if user.notify_quota_email
+        else "Quota-warning emails off."
+    )
+    return RedirectResponse("/me", status_code=303)
 
 
 @router.get("/me", response_class=HTMLResponse)
@@ -41,6 +59,8 @@ def me_page(
     from ...data.models import utcnow
     from ...stats import usage_stats, week_window_start, zone_from_request
     from ..shared import _gpu_power_enabled
+
+    from ...mailer import get_smtp, smtp_ready
 
     zone = zone_from_request(request, user)
     now = utcnow()
@@ -87,6 +107,7 @@ def me_page(
             "cost_week": week["cost"],
             "month": month,
             "budget": budget,
+            "smtp_ok": smtp_ready(get_smtp(db)),
             "auth": auth,
             "gpu_power_enabled": gpu_on,
             "nav": "me",
