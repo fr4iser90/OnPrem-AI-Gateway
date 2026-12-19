@@ -794,11 +794,15 @@ def bar_chart_svg(
         y = top + 18 + i * row_h
         w = max(4, int((float(val) / max_v) * plot_w))
         safe = escape(str(label)[:26])
+        # Hover tooltip carries the FULL label — the axis truncates at 26 chars.
+        tip = escape(f"{label} · {_fmt_int(val)} {unit}")
         lines.append(
+            f'<g class="chart-row" data-tip="{tip}">'
             f'<text x="{left - 8}" y="{y + 12}" text-anchor="end" class="chart-label">{safe}</text>'
             f'<rect x="{left}" y="{y}" width="{plot_w}" height="16" rx="3" class="chart-track"/>'
             f'<rect x="{left}" y="{y}" width="{w}" height="16" rx="3" class="chart-bar"/>'
             f'<text x="{left + w + 6}" y="{y + 12}" class="chart-val">{_fmt_int(val)}</text>'
+            f"</g>"
         )
     lines.append("</svg>")
     return "\n".join(lines)
@@ -846,14 +850,27 @@ def pulse_stats(
     }
 
 
+def _default_area_tip(item: dict) -> str:
+    """Fallback hover text when the caller passes no custom tips."""
+    total = int(item.get("total") or 0)
+    label = str(item.get("label") or "").strip()
+    core = f"{_fmt_int(total)} requests"
+    return f"{label} · {core}" if label else core
+
+
 def area_chart_svg(
     series: list[dict],
     *,
     width: int = 720,
     fill_id: str = "gw-area",
     aria: str = "Throughput",
+    tips: list[str] | None = None,
 ) -> str:
-    """Thin cyan area-line — no axis chrome, no point labels."""
+    """Thin cyan area-line — no axis chrome, no point labels.
+
+    Invisible per-bucket hover zones carry ``data-tip`` text for charttip.js,
+    so the line stays clean but every point is inspectable.
+    """
     if not series:
         series = [{"total": 0}]
     n = len(series)
@@ -869,6 +886,25 @@ def area_chart_svg(
     line = " ".join(f"{x:.1f},{y:.1f}" for x, y in zip(xs, ys))
     fill = f"{xs[0]:.1f},{base:.1f} {line} {xs[-1]:.1f},{base:.1f}"
     mid = top + plot_h * 0.5
+    # Hover zones: each point owns the band between the midpoints to its
+    # neighbours (clamped to the plot), so nothing dead-slots between lines.
+    if n > 1:
+        bounds = [left] + [(xs[i] + xs[i + 1]) / 2 for i in range(n - 1)] + [left + plot_w]
+    else:
+        bounds = [left, left + plot_w]
+    zones = []
+    for i in range(n):
+        x0, x1 = bounds[i], bounds[i + 1]
+        tip = (
+            tips[i]
+            if tips is not None and i < len(tips) and tips[i]
+            else _default_area_tip(series[i])
+        )
+        zones.append(
+            f'<rect class="chart-hover-zone" x="{x0:.1f}" y="{top}" '
+            f'width="{max(x1 - x0, 1.0):.1f}" height="{plot_h}" '
+            f'fill="transparent" data-tip="{escape(tip)}"/>'
+        )
     return (
         f'<svg class="chart chart-area" viewBox="0 0 {width} {height}" role="img" '
         f'aria-label="{escape(aria)}">'
@@ -879,7 +915,8 @@ def area_chart_svg(
         f'<line x1="{left}" y1="{mid:.1f}" x2="{left + plot_w}" y2="{mid:.1f}" class="chart-rule-faint"/>'
         f'<polygon points="{fill}" fill="url(#{escape(fill_id)})"/>'
         f'<polyline points="{line}" class="chart-area-line"/>'
-        f"</svg>"
+        + "".join(zones)
+        + "</svg>"
     )
 
 
@@ -938,8 +975,22 @@ def daily_traffic_chart_svg(
             "</div>"
         )
 
+    # Hover tips reuse the exact-counts breakdown — same numbers as the table.
+    tips = []
+    for s in series:
+        label = str(s.get("label") or "").strip()
+        core = (
+            f"{_fmt_int(int(s.get('total') or 0))} requests"
+            f" ({_fmt_int(int(s.get('ok') or 0))} ok"
+            f" · {_fmt_int(int(s.get('deny') or 0))} deny"
+            f" · {_fmt_int(int(s.get('rate_limit') or 0))} 429)"
+        )
+        tips.append(f"{label} · {core}" if label else core)
     svg = area_chart_svg(
-        series, fill_id="gw-day", aria=f"Requests per day, last {window}"
+        series,
+        fill_id="gw-day",
+        aria=f"Requests per day, last {window}",
+        tips=tips,
     )
     rows_html = "".join(
         f"<tr><td>{escape(s['label'])}</td>"

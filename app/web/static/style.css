@@ -2086,6 +2086,27 @@ textarea { min-height: 110px; font-family: var(--mono); font-size: 0.85rem; }
 .seg-deny { fill: #c45c5c; }
 .seg-rate { fill: #c4a35a; }
 
+/* Chart hover tooltips (charttip.js + data-tip attrs from app/stats.py) */
+.gw-chart-tip {
+  position: fixed;
+  z-index: 90;
+  max-width: 340px;
+  padding: 0.35rem 0.6rem;
+  background: var(--bg-elev);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-family: var(--mono);
+  line-height: 1.4;
+  pointer-events: none;
+}
+.chart-row:hover .chart-bar {
+  filter: brightness(1.18);
+}
+.chart-hover-zone { cursor: default; }
+
 .chart-frame { width: 100%; }
 .chart-meta {
   display: flex;

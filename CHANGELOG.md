@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Deactivate/activate services**: Sources gain a toggle next to Delete — a deactivated box is *parked, not deleted*: config, grants and catalog rows stay, but it leaves routing (`resolve_source_for_kind`/`default_source_for_kind`), fleet health + `source_down` alerts, catalog sync, capacity probing and `/v1/models` visibility. The services page marks parked boxes and offers Activate; the last active source cannot be deactivated (flash error). Backup export/import carries the flag (additive migration)
+- **Chart hover tooltips**: hover any bar or point on the Overview / Usage / /me charts to see an info box — bar rows show the full (untruncated) label + value; the area chart has an invisible hover zone per data point; the daily traffic chart's tip reuses the exact-counts breakdown (ok / deny / 429). Lightweight vanilla `charttip.js`, theme-aware CSS, no dependencies
 
 ## [0.5.0] — 2026-12-19
 
