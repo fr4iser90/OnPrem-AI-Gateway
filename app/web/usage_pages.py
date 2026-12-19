@@ -304,6 +304,8 @@ def build_usage_page_context(
 
     return {
         "user": user,
+        "auth": auth,
+        "cost_period": period["cost"],
         "events": events,
         "services": source_names(db),
         "teams": teams,
@@ -416,6 +418,7 @@ def build_daily_page_context(
 
     return {
         "user": user,
+        "auth": auth,
         "rows": rows,
         "services": source_names(db),
         "teams": teams,

@@ -74,6 +74,7 @@ ANTHROPIC_API_KEY={{ flash_key }}
         <th>Last used</th>
         <th>24h</th>
         {% if gpu_power_enabled %}<th title="Approximate GPU Wh · 7d">Wh · 7d</th>{% endif %}
+        {% if auth and auth.cost_display_enabled %}<th title="Cost equivalent · 7d · sum of per-request snapshots · estimate, not billing">Cost · 7d</th>{% endif %}
         <th>Limits</th>
         <th>Priority</th>
         <th>Status</th>
@@ -102,6 +103,9 @@ ANTHROPIC_API_KEY={{ flash_key }}
         <td class="mono">{{ usage_24h.get(k.id, 0) }}</td>
         {% if gpu_power_enabled %}
         <td class="mono num" title="Approximate GPU energy for this key">{% if energy_7d.get(k.id) %}{{ '%.2f'|format(energy_7d.get(k.id)) }}{% else %}—{% endif %}</td>
+        {% endif %}
+        {% if auth and auth.cost_display_enabled %}
+        <td class="mono num" title="Cost equivalent for this key · estimate, not billing">{% if cost_7d.get(k.id) %}{{ format_money(cost_7d.get(k.id), auth.currency) }}{% else %}—{% endif %}</td>
         {% endif %}
         <td class="mono">
           rpm={{ k.rpm_limit if k.rpm_limit is not none else '∅' }}

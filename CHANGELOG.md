@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Settings → **Usage & cost**: opt-in cost equivalents — currency (EUR/USD/CHF) + electricity price per kWh (default 0.30). Tariff changes bump `pricing_version` and only affect new usage events; recorded history keeps its snapshotted price. Single formula source: `app/cost.py` (cost display surfaces follow in later 0.4.x PRs)
 - **Cost snapshot on usage events**: `UsageEvent` now stores `cost_price_per_kwh`, `cost_eur`, and `cost_status` (`metered`/`estimated`/`unavailable`), frozen when metering finalizes; `usage_daily` accumulates `cost_eur`. Later tariff changes never reprice history (display surfaces follow in PR 3)
+- **Cost display surfaces** (opt-in via Settings → Usage & cost): cost columns + period KPI card on `/usage` (events, today aggregates), `/usage/daily`, `/keys` (Cost · 7d), and `/ops/usage` — with confidence badges (`≈` for estimates, `—` without metering data) and "estimate, not billing" notes
 
 ## [0.3.3] — 2026-12-09
 

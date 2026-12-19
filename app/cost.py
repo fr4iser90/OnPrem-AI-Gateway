@@ -61,7 +61,7 @@ def estimate_cost(watt_hours: float | None, price_per_kwh: float) -> float | Non
 def format_money(amount: float | None, currency: str | None = DEFAULT_CURRENCY) -> str:
     """Display formatting only — stored values keep full precision.
 
-    Adaptive decimals: sub-cent values get 4 places so €0.0102 stays visible
+    Adaptive decimals: sub-cent values get 4 places so €0.0034 stays visible
     instead of rounding to €0.00. None renders as an em dash — never a
     fabricated zero.
     """
@@ -72,6 +72,22 @@ def format_money(amount: float | None, currency: str | None = DEFAULT_CURRENCY) 
     value = abs(amount)
     places = 4 if 0 < value < 0.01 else 2
     return f"{sign}{symbol}{value:.{places}f}"
+
+
+def format_cost(
+    amount: float | None,
+    status: str | None,
+    currency: str | None = DEFAULT_CURRENCY,
+) -> str:
+    """Cost cell text with confidence badge.
+
+    metered → the value; estimated → "≈ value"; unavailable / missing
+    measurement → an em dash (never a fabricated zero).
+    """
+    if amount is None or not status or status == STATUS_UNAVAILABLE:
+        return "—"
+    text = format_money(amount, currency)
+    return f"≈ {text}" if status == STATUS_ESTIMATED else text
 
 
 def price_snapshot(auth) -> tuple[float, str, int]:

@@ -132,10 +132,12 @@ def keys_list(
             .all()
         )
         last_used = {int(kid): ts for kid, ts in last_rows if kid is not None and ts is not None}
-    from ...stats import energy_wh_by_key_ids
+    from ...stats import cost_by_key_ids, energy_wh_by_key_ids
+    from ..accounts import get_auth_settings
     from ..shared import _gpu_power_enabled
 
     energy_7d = energy_wh_by_key_ids(db, key_ids, lookback_days=7) if key_ids else {}
+    cost_7d = cost_by_key_ids(db, key_ids, lookback_days=7) if key_ids else {}
     gpu_on = _gpu_power_enabled(request, db)
     active_count = sum(1 for k in keys if k.is_active)
     teams, owners = _key_teams_owners(db, user, teams_on)
@@ -164,6 +166,8 @@ def keys_list(
             "usage_24h": usage_24h,
             "last_used": last_used,
             "energy_7d": energy_7d,
+            "cost_7d": cost_7d,
+            "auth": get_auth_settings(db),
             "gpu_power_enabled": gpu_on,
             "source_tips": _source_tips(db),
             "nav": "keys",

@@ -31,6 +31,7 @@
         <th>Deny</th>
         <th>429</th>
         <th>Wh</th>
+        {% if auth and auth.cost_display_enabled %}<th title="Sum of cost snapshots · energy × tariff · estimate, not billing">Cost</th>{% endif %}
       </tr>
     </thead>
     <tbody>
@@ -53,9 +54,10 @@
         <td class="num">{{ r.deny_count }}</td>
         <td class="num">{{ r.rate_limit_count }}</td>
         <td class="num">{% if r.watt_hours %}{{ '%.3f'|format(r.watt_hours) }}{% else %}—{% endif %}</td>
+        {% if auth and auth.cost_display_enabled %}<td class="num">{% if r.cost_eur %}{{ format_money(r.cost_eur, auth.currency) }}{% else %}—{% endif %}</td>{% endif %}
       </tr>
     {% else %}
-      <tr><td colspan="{{ 10 if ops_mode and teams_enabled else (9 if ops_mode or teams_enabled else 8) }}" class="empty-cell">
+      <tr><td colspan="{{ (10 if ops_mode and teams_enabled else (9 if ops_mode or teams_enabled else 8)) + (1 if auth and auth.cost_display_enabled else 0) }}" class="empty-cell">
         <div class="empty-state">
           <p class="empty-state-title">No aggregates yet</p>
           <p class="empty-state-text">Daily rollups appear after traffic is recorded. Check Events for the live stream, or widen filters.</p>

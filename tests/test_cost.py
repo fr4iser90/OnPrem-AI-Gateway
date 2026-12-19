@@ -11,11 +11,11 @@ from app.cost import (
     clamp_price_per_kwh,
     currency_symbol,
     estimate_cost,
+    format_cost,
     format_money,
     normalize_currency,
     price_snapshot,
 )
-from tests.constants import BOOTSTRAP_PASSWORD, BOOTSTRAP_USER
 
 
 class TestEstimateCost:
@@ -97,6 +97,25 @@ class TestPriceSnapshot:
         assert price_snapshot(Auth()) == (DEFAULT_PRICE_PER_KWH, "EUR", 1)
 
 
+class TestFormatCost:
+    def test_metered_plain_value(self):
+        assert format_cost(0.03, "metered") == "€0.03"
+
+    def test_estimated_gets_approx_prefix(self):
+        assert format_cost(0.0048, "estimated") == "≈ €0.0048"
+
+    def test_unavailable_renders_dash(self):
+        assert format_cost(None, "unavailable") == "—"
+        assert format_cost(0.03, "unavailable") == "—"
+
+    def test_missing_status_renders_dash(self):
+        assert format_cost(0.03, "") == "—"
+        assert format_cost(0.03, None) == "—"
+
+    def test_currency_applied(self):
+        assert format_cost(1.5, "metered", "USD") == "$1.50"
+
+
 def test_migration_adds_pricing_columns_with_defaults(tmp_path):
     """Old installs gain the new columns via _ensure_columns, existing rows get defaults."""
     from sqlalchemy import create_engine, inspect, text
@@ -130,44 +149,6 @@ def test_migration_adds_pricing_columns_with_defaults(tmp_path):
             )
         ).one()
     assert tuple(row) == (0, "EUR", 0.3, 1)
-
-
-@pytest.fixture()
-def admin_client(gateway_client):
-    """Logged-in platform admin on a wizard-complete install.
-
-    A fresh test DB has no source/key, so the setup wizard gates every route
-    (needs_setup_wizard → complete = has_sources and has_keys). Seed the
-    minimum world first, like test_security_authz / e2e_helpers do.
-    """
-    from app.data import db as dbmod
-    from app.data.backends import upsert_source
-    from app.data.db import hash_api_key
-    from app.data.models import ApiKey, WebUser
-
-    with dbmod.SessionLocal() as db:
-        upsert_source(db, name="chat", kind="chat", address="127.0.0.1:9", is_default=True)
-        admin = db.query(WebUser).filter(WebUser.username == BOOTSTRAP_USER).first()
-        db.add(
-            ApiKey(
-                label="wizard-done",
-                key_hash=hash_api_key("gw_cost_wizard_key"),
-                key_prefix="gw_cost",
-                owner_user_id=admin.id if admin else None,
-                is_active=True,
-            )
-        )
-        db.commit()
-
-    resp = gateway_client.post(
-        "/login",
-        data={"username": BOOTSTRAP_USER, "password": BOOTSTRAP_PASSWORD},
-        follow_redirects=False,
-    )
-    assert resp.status_code == 303, resp.text
-    # Wizard complete → login lands on the ops dashboard, not /setup/*.
-    assert resp.headers.get("location") == "/", resp.headers.get("location")
-    return gateway_client
 
 
 def _auth_settings():

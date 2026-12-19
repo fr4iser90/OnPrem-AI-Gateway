@@ -42,9 +42,15 @@
       <div class="pulse-kpi-value" title="Estimated GPU energy for this view">{% if watt_hours_period %}{{ '%.2f'|format(watt_hours_period) }}<span class="unit">Wh</span>{% else %}—{% endif %}</div>
     </div>
     {% endif %}
+    {% if auth and auth.cost_display_enabled %}
+    <div>
+      <div class="pulse-kpi-label">Cost equivalent · {{ range_label }}</div>
+      <div class="pulse-kpi-value" title="Sum of per-request cost snapshots (energy × tariff) — estimate, not billing">{% if cost_period %}{{ format_money(cost_period, auth.currency) }}{% else %}—{% endif %}</div>
+    </div>
+    {% endif %}
   </div>
   {{ chart_daily | safe }}
-  <p class="pulse-foot">Throughput · last {{ range_label }}{% if gpu_power_enabled %} · Wh is approximate (sidecar samples){% endif %}</p>
+  <p class="pulse-foot">Throughput · last {{ range_label }}{% if gpu_power_enabled %} · Wh is approximate (sidecar samples){% endif %}{% if auth and auth.cost_display_enabled %} · Cost equivalents are estimates (energy × tariff), not billing{% endif %}</p>
 </section>
 
 {% include "_usage_filters.html" %}
@@ -66,6 +72,7 @@
         <th>IP</th>
         <th>Tokens</th>
         {% if gpu_power_enabled %}<th>W / Wh</th>{% endif %}
+        {% if auth and auth.cost_display_enabled %}<th title="Cost snapshot · energy × tariff · estimate, not billing">Cost</th>{% endif %}
         <th>Pool</th>
         <th>Audio/TTS</th>
         <th>ms</th>
@@ -94,6 +101,9 @@
         {% if gpu_power_enabled %}
         <td class="mono">{% if e.power_status == 'no_probe' %}<span class="muted" title="GPU probe disabled for this source">off</span>{% elif e.power_status == 'unreachable' %}<span class="muted" title="Sidecar not reachable on source host:9105">sidecar?</span>{% elif e.watts is not none or e.watt_hours %}{% if e.watts is not none %}{{ '%.0f'|format(e.watts) }}W{% else %}—{% endif %} / {% if e.watt_hours %}{{ '%.3f'|format(e.watt_hours) }}{% else %}—{% endif %}{% else %}—{% endif %}</td>
         {% endif %}
+        {% if auth and auth.cost_display_enabled %}
+        <td class="mono" title="{% if e.cost_status == 'metered' %}Measured energy × tariff{% elif e.cost_status == 'estimated' %}Estimated energy × tariff{% else %}No metering data for this request{% endif %}">{{ format_cost(e.cost_eur, e.cost_status, auth.currency) }}</td>
+        {% endif %}
         <td class="mono">{% if e.pool_cost %}{{ '%.1f'|format(e.pool_cost) }}{% else %}—{% endif %}</td>
         <td class="mono">{% if e.audio_seconds %}{{ '%.1f'|format(e.audio_seconds) }}s{% elif e.response_chars %}{{ e.response_chars }}c{% else %}—{% endif %}</td>
         <td class="mono">{% if e.duration_ms %}{{ '%.0f'|format(e.duration_ms) }}{% else %}—{% endif %}</td>
@@ -104,7 +114,7 @@
         </td>
       </tr>
     {% else %}
-      <tr><td colspan="14" class="empty-cell">
+      <tr><td colspan="{{ 11 + (1 if ops_mode else 0) + (1 if teams_enabled else 0) + (1 if gpu_power_enabled else 0) + (1 if auth and auth.cost_display_enabled else 0) }}" class="empty-cell">
         <div class="empty-state">
           <p class="empty-state-title">No events</p>
           <p class="empty-state-text">{% if ops_mode %}No fleet usage matches these filters yet.{% else %}Usage appears after API calls with your keys. Adjust filters above, or try Daily rollup.{% endif %}</p>
@@ -291,7 +301,7 @@
   {% if daily_rows %}
   <div class="table-wrap">
     <table>
-      <thead><tr>{% if ops_mode %}<th>Owner</th>{% endif %}{% if teams_enabled %}<th>Team</th>{% endif %}<th>Key</th><th>Service</th><th>Model</th><th>OK</th><th>Tokens in</th>{% if gpu_power_enabled %}<th>Wh</th>{% endif %}<th>Pool</th><th>Audio s</th></tr></thead>
+      <thead><tr>{% if ops_mode %}<th>Owner</th>{% endif %}{% if teams_enabled %}<th>Team</th>{% endif %}<th>Key</th><th>Service</th><th>Model</th><th>OK</th><th>Tokens in</th>{% if gpu_power_enabled %}<th>Wh</th>{% endif %}{% if auth and auth.cost_display_enabled %}<th title="Sum of cost snapshots for this day — estimate, not billing">Cost</th>{% endif %}<th>Pool</th><th>Audio s</th></tr></thead>
       <tbody>
       {% for r in daily_rows %}
         {% set om = owner_by_key.get(r.api_key_id) if r.api_key_id is not none else none %}
@@ -310,6 +320,7 @@
           <td class="num">{{ r.ok_count }}</td>
           <td class="num">{{ r.tokens_in or 0 }}</td>
           {% if gpu_power_enabled %}<td class="num">{% if r.watt_hours %}{{ '%.3f'|format(r.watt_hours) }}{% else %}—{% endif %}</td>{% endif %}
+          {% if auth and auth.cost_display_enabled %}<td class="num">{% if r.cost_eur %}{{ format_money(r.cost_eur, auth.currency) }}{% else %}—{% endif %}</td>{% endif %}
           <td class="num">{% if r.pool_cost %}{{ '%.1f'|format(r.pool_cost) }}{% else %}—{% endif %}</td>
           <td class="num">{{ '%.1f'|format(r.audio_seconds or 0) }}</td>
         </tr>

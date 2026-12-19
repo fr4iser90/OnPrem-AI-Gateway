@@ -62,3 +62,41 @@ def gateway_client(data_dir: Path):
     with TestClient(app) as client:
         yield client
     get_settings.cache_clear()
+
+
+@pytest.fixture()
+def admin_client(gateway_client):
+    """Logged-in platform admin on a wizard-complete install.
+
+    A fresh test DB has no source/key, so the setup wizard gates every route
+    (needs_setup_wizard → complete = has_sources and has_keys). Seed the
+    minimum world first, like test_security_authz / e2e_helpers do.
+    """
+    from app.data import db as dbmod
+    from app.data.backends import upsert_source
+    from app.data.db import hash_api_key
+    from app.data.models import ApiKey, WebUser
+
+    with dbmod.SessionLocal() as db:
+        upsert_source(db, name="chat", kind="chat", address="127.0.0.1:9", is_default=True)
+        admin = db.query(WebUser).filter(WebUser.username == BOOTSTRAP_USER).first()
+        db.add(
+            ApiKey(
+                label="wizard-done",
+                key_hash=hash_api_key("gw_wizard_seed_key"),
+                key_prefix="gw_cost",
+                owner_user_id=admin.id if admin else None,
+                is_active=True,
+            )
+        )
+        db.commit()
+
+    resp = gateway_client.post(
+        "/login",
+        data={"username": BOOTSTRAP_USER, "password": BOOTSTRAP_PASSWORD},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303, resp.text
+    # Wizard complete → login lands on the ops dashboard, not /setup/*.
+    assert resp.headers.get("location") == "/", resp.headers.get("location")
+    return gateway_client

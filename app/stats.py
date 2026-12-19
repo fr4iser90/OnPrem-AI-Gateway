@@ -121,6 +121,7 @@ def usage_stats(
     response_chars = 0
     watt_hours = 0.0
     pool_cost = 0.0
+    cost = 0.0
     latencies: list[float] = []
     watts_samples: list[float] = []
 
@@ -157,6 +158,7 @@ def usage_stats(
             response_chars += e.response_chars or 0
             watt_hours += float(getattr(e, "watt_hours", None) or 0)
             pool_cost += float(getattr(e, "pool_cost", None) or 0)
+            cost += float(getattr(e, "cost_eur", None) or 0)
             if getattr(e, "watts", None) is not None:
                 watts_samples.append(float(e.watts))
         if e.duration_ms is not None:
@@ -208,6 +210,7 @@ def usage_stats(
         "response_chars": response_chars,
         "watt_hours": round(watt_hours, 4),
         "pool_cost": round(pool_cost, 2),
+        "cost": round(cost, 6),
         "watts_avg": (sum(watts_samples) / len(watts_samples)) if watts_samples else None,
         "latency_p50": _percentile(latencies, 0.5),
         "latency_p95": _percentile(latencies, 0.95),
@@ -385,6 +388,35 @@ def energy_wh_by_key_ids(
         .all()
     )
     return {int(kid): round(float(wh or 0), 4) for kid, wh in rows if kid is not None}
+
+
+def cost_by_key_ids(
+    db: Session,
+    key_ids: list[int],
+    *,
+    lookback_days: int = 7,
+) -> dict[int, float]:
+    """Map api_key_id → cost equivalent (summed event snapshots) over lookback.
+
+    Sums the frozen per-event cost_eur snapshots — never reprices from the
+    current tariff. Keys without cost data (pre-0.4 or unmetered) are absent.
+    """
+    if not key_ids:
+        return {}
+    since = utcnow() - timedelta(days=max(1, int(lookback_days)))
+    rows = (
+        db.query(UsageEvent.api_key_id, func.sum(UsageEvent.cost_eur))
+        .filter(
+            UsageEvent.api_key_id.in_(key_ids),
+            UsageEvent.created_at >= since,
+            UsageEvent.result == "ok",
+            UsageEvent.cost_eur.isnot(None),
+            UsageEvent.cost_eur > 0,
+        )
+        .group_by(UsageEvent.api_key_id)
+        .all()
+    )
+    return {int(kid): round(float(c or 0), 6) for kid, c in rows if kid is not None}
 
 
 def model_perf_averages(
