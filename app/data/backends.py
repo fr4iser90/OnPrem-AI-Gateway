@@ -84,14 +84,18 @@ def get_source_by_name(db: Session, name: str) -> BackendSource | None:
 def default_source_for_kind(db: Session, kind: str) -> BackendSource | None:
     row = (
         db.query(BackendSource)
-        .filter(BackendSource.kind == kind, BackendSource.is_default.is_(True))
+        .filter(
+            BackendSource.kind == kind,
+            BackendSource.is_default.is_(True),
+            BackendSource.disabled.is_(False),
+        )
         .first()
     )
     if row:
         return row
     return (
         db.query(BackendSource)
-        .filter(BackendSource.kind == kind)
+        .filter(BackendSource.kind == kind, BackendSource.disabled.is_(False))
         .order_by(BackendSource.name)
         .first()
     )
@@ -174,7 +178,7 @@ def resolve_source_for_kind(
         return None
     sources = (
         db.query(BackendSource)
-        .filter(BackendSource.kind == kind)
+        .filter(BackendSource.kind == kind, BackendSource.disabled.is_(False))
         .order_by(BackendSource.name)
         .all()
     )

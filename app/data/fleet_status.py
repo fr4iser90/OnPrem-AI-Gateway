@@ -41,6 +41,8 @@ def cached_fleet_statuses() -> list[ServiceStatus]:
 def _placeholders(db: Session) -> list[ServiceStatus]:
     out: list[ServiceStatus] = []
     for src in list_sources(db):
+        if src.disabled:
+            continue  # parked — not part of fleet health
         addr = (src.address or "").strip()
         if not addr:
             out.append(

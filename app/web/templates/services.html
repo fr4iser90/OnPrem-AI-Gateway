@@ -109,6 +109,7 @@
       <tr>
         <td>
           <span class="badge">{{ src.name }}</span>
+          {% if src.disabled %}<div class="muted hint-micro">disabled · parked</div>{% endif %}
           {% if src.hardware %}<div class="muted hint-micro">{{ src.hardware }}</div>{% endif %}
         </td>
         <td>{{ src.kind }}</td>
@@ -192,6 +193,14 @@
               {% endif %}
             </div>
           </form>
+          <form method="post" action="/services/{{ src.id }}/toggle" class="inline-form"
+                {% if not src.disabled %}
+                onsubmit="return confirm({{ ('Deactivate ' ~ src.name ~ '? It stays configured but leaves routing, fleet health and catalog sync — until you activate it again.') | tojson }});">
+                <button class="btn-sm" type="submit">Deactivate</button>
+                {% else %}
+                <button class="btn-sm primary" type="submit">Activate</button>
+                {% endif %}
+          </form>
           <form method="post" action="/services/{{ src.id }}/delete" class="inline-form"
                 onsubmit="return confirm({{ delete_confirm[src.name]|tojson }});">
             <button class="btn-sm btn-after" type="submit">Delete</button>
@@ -262,6 +271,7 @@
       <tr>
         <td>
           <span class="badge">{{ src.name }}</span>
+          {% if src.disabled %}<div class="muted hint-micro">disabled · parked</div>{% endif %}
           {% if src.hardware %}<div class="muted hint-micro">{{ src.hardware }}</div>{% endif %}
         </td>
         <td>{{ src.kind }}</td>

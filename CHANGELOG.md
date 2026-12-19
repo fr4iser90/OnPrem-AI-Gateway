@@ -5,6 +5,12 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Deactivate/activate services**: Sources gain a toggle next to Delete — a deactivated box is *parked, not deleted*: config, grants and catalog rows stay, but it leaves routing (`resolve_source_for_kind`/`default_source_for_kind`), fleet health + `source_down` alerts, catalog sync, capacity probing and `/v1/models` visibility. The services page marks parked boxes and offers Activate; the last active source cannot be deactivated (flash error). Backup export/import carries the flag (additive migration)
+
 ## [0.5.0] — 2026-12-19
 
 ### Added

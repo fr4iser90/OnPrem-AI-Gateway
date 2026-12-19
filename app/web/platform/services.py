@@ -241,6 +241,52 @@ def services_update(
     return RedirectResponse("/services", status_code=303)
 
 
+@router.post("/services/{source_id}/toggle")
+def services_toggle(
+    source_id: int,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[WebUser, Depends(require_platform_admin)],
+):
+    """Park/unpark a source: config stays, routing + fleet health + sync skip it."""
+    from ...data.models import BackendSource
+
+    src = db.get(BackendSource, source_id)
+    if src is None:
+        request.session["flash_err"] = "Source not found"
+        return RedirectResponse("/services", status_code=303)
+    if not src.disabled:
+        active_n = (
+            db.query(BackendSource).filter(BackendSource.disabled.is_(False)).count()
+        )
+        if active_n <= 1:
+            request.session["flash_err"] = (
+                f"Keep at least one source active — '{src.name}' is the last one."
+            )
+            return RedirectResponse("/services", status_code=303)
+        src.disabled = True
+    else:
+        src.disabled = False
+    write_audit(
+        db,
+        actor=user,
+        action="source.toggle",
+        entity_type="backend_source",
+        entity_id=src.id,
+        detail=f"{src.name} disabled={bool(src.disabled)}",
+    )
+    db.commit()
+    from ...data.fleet_status import kick_refresh
+
+    kick_refresh()
+    request.session["flash_ok"] = (
+        f"Source '{src.name}' deactivated — parked, not deleted."
+        if src.disabled
+        else f"Source '{src.name}' activated."
+    )
+    return RedirectResponse("/services", status_code=303)
+
+
 @router.post("/services/{source_id}/delete")
 def services_delete(
     source_id: int,

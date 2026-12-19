@@ -178,6 +178,7 @@ def _ensure_columns(eng) -> None:
             ("max_concurrency", "INTEGER"),
             ("queue_timeout_sec", "INTEGER"),
             ("tdp_watts", "FLOAT"),
+            ("disabled", "BOOLEAN DEFAULT 0"),
         ],
         "service_grants": [
             ("user_id", "INTEGER"),

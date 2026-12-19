@@ -196,6 +196,7 @@ def test_regular_user_forbidden_on_services(sec):
     assert client.get("/services", follow_redirects=False).status_code == 403
     assert client.get("/services/status", follow_redirects=False).status_code == 403
     assert client.post("/services", data={}, follow_redirects=False).status_code == 403
+    assert client.post("/services/1/toggle", data={}, follow_redirects=False).status_code == 403
 
 
 def test_regular_user_can_use_self_service_pages(sec):

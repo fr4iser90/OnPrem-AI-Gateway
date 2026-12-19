@@ -129,6 +129,7 @@ def build_export(db: Session) -> dict[str, Any]:
                 "max_concurrency": s.max_concurrency,
                 "queue_timeout_sec": s.queue_timeout_sec,
                 "temp_guard_enabled": bool(s.temp_guard_enabled),
+                "disabled": bool(s.disabled),
             }
         )
 
@@ -352,6 +353,7 @@ def apply_import(
         src.max_concurrency = raw.get("max_concurrency")
         src.queue_timeout_sec = raw.get("queue_timeout_sec")
         src.is_default = bool(raw.get("is_default"))
+        src.disabled = bool(raw.get("disabled"))
         stats["sources"] += 1
 
     for raw in payload.get("model_aliases") or []:

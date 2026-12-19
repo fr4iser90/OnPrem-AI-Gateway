@@ -409,6 +409,9 @@ class BackendSource(Base):
     # Optional board power (W) for the Wh fallback ladder when the sidecar has
     # no samples: sidecar → TDP estimate → unavailable. NULL = fallback off.
     tdp_watts: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Parked, not deleted: excluded from routing, fleet probes and catalog
+    # sync while keeping grants, catalog rows and all config intact.
+    disabled: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class ModelAlias(Base):

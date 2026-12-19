@@ -428,7 +428,8 @@ def probe_source(src: BackendSource) -> ServiceStatus:
 
 
 def probe_all(db: Session) -> list[ServiceStatus]:
-    sources = list_sources(db)
+    # Parked sources leave fleet health (and source_down alerts) entirely.
+    sources = [s for s in list_sources(db) if not s.disabled]
     if not sources:
         return []
     results: dict[str, ServiceStatus] = {}

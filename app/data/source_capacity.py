@@ -174,7 +174,7 @@ def capacities_by_source(
     probe: bool = True,
 ) -> dict[str, SourceCapacity]:
     """Map source name → capacity. Probes unique sources in parallel on cache miss."""
-    sources = list_sources(db)
+    sources = [s for s in list_sources(db) if not s.disabled]
     wanted = {n.strip() for n in (names or set()) if n and n.strip()}
     selected = [
         s

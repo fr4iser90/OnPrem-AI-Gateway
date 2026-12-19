@@ -584,7 +584,9 @@ def refresh_catalog_load_status(db: Session) -> int:
     sources = [
         s
         for s in list_sources(db)
-        if (s.address or "").strip() and s.kind in ("chat", "embed", "extractor", "stt", "tts")
+        if not s.disabled
+        and (s.address or "").strip()
+        and s.kind in ("chat", "embed", "extractor", "stt", "tts")
     ]
     if not sources:
         return 0
@@ -685,6 +687,8 @@ def sync_catalog_from_sources(db: Session) -> dict[str, int]:
     prune_on_sync = _catalog_prune_enabled(db)
     now = utcnow()
     for src in list_sources(db):
+        if src.disabled:
+            continue  # parked box — keep its catalog rows, skip the sync
         if not (src.address or "").strip():
             continue
         if src.kind not in ("chat", "embed", "extractor", "stt", "tts"):
@@ -751,7 +755,9 @@ def sync_catalog_from_sources(db: Session) -> dict[str, int]:
         [
             s
             for s in list_sources(db)
-            if s.kind in ("chat", "embed", "extractor", "stt", "tts") and (s.address or "").strip()
+            if not s.disabled
+            and s.kind in ("chat", "embed", "extractor", "stt", "tts")
+            and (s.address or "").strip()
         ]
     )
     return {
@@ -806,12 +812,16 @@ def models_visible_for_key(
         kind_set = frozenset({"chat", "embed", "extractor"})
 
     allowed_sources = _services_for_key(api_key, db)
+    # Parked sources stay unroutable — don't advertise their models either.
+    disabled_sources = {s.name for s in list_sources(db) if s.disabled}
     rows = list_catalog(db)
     out: list[CatalogModel] = []
     for row in rows:
         if row.kind not in kind_set:
             continue
         if not row.enabled:
+            continue
+        if row.source_name in disabled_sources:
             continue
         if row.source_name not in allowed_sources:
             continue
