@@ -8,13 +8,14 @@ from datetime import timedelta
 from typing import Annotated, Any
 from urllib.parse import urlencode
 
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BeforeValidator
 from sqlalchemy.orm import Session, joinedload
 
 from ..data.backends import source_names
 from ..data.models import ApiKey, Team, UsageDaily, UsageEvent, WebUser, utcnow
 from ..stats import (
+    cost_by_source,
     daily_traffic_chart_svg,
     days_window_start,
     enrich_energy_with_owners,
@@ -327,6 +328,11 @@ def build_usage_page_context(
         "top_models_period": period["by_model"],
         "energy_by_key": energy_keys,
         "energy_by_owner": energy_owners,
+        "cost_by_source": (
+            cost_by_source(db, key_ids, since=range_start)
+            if auth.cost_display_enabled
+            else []
+        ),
         "chart_daily": daily_traffic_chart_svg(
             period["daily_series"],
             tz_label=str(zone),
@@ -341,6 +347,11 @@ def build_usage_page_context(
         "base_path": base_path,
         "export_href": (
             f"{base_path}/export.csv?{export_qs}" if export_qs else f"{base_path}/export.csv"
+        ),
+        "export_json_href": (
+            f"{base_path}/export.json?{export_qs}"
+            if export_qs
+            else f"{base_path}/export.json"
         ),
         "events_href": f"{base_path}?{subnav_qs}" if subnav_qs else base_path,
         "daily_href": (
@@ -508,6 +519,8 @@ def usage_csv_response(
         "watts",
         "watt_hours",
         "power_status",
+        "cost_eur",
+        "cost_status",
         "pool_cost",
         "is_demo",
     ]
@@ -538,6 +551,8 @@ def usage_csv_response(
             e.watts if e.watts is not None else "",
             e.watt_hours if e.watt_hours is not None else "",
             getattr(e, "power_status", "") or "",
+            e.cost_eur if e.cost_eur is not None else "",
+            getattr(e, "cost_status", "") or "",
             e.pool_cost if e.pool_cost is not None else "",
             1 if e.is_demo else 0,
         ]
@@ -547,5 +562,86 @@ def usage_csv_response(
     return StreamingResponse(
         iter([buf.getvalue()]),
         media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
+
+
+def usage_json_response(
+    db: Session,
+    user: WebUser,
+    *,
+    ops_mode: bool,
+    service: str | None = None,
+    team_id: int | None = None,
+    key_id: int | None = None,
+    result: str | None = None,
+    owner_user_id: int | None = None,
+) -> JSONResponse:
+    """JSON export next to the CSV — full-fidelity rows incl. cost snapshots."""
+    teams_on = _teams_on(db)
+    _, key_ids, _, _ = _resolve_scope(
+        db,
+        user,
+        ops_mode=ops_mode,
+        team_id=team_id,
+        owner_user_id=owner_user_id,
+        teams_on=teams_on,
+    )
+
+    q = db.query(UsageEvent).order_by(UsageEvent.created_at.desc())
+    q = _filter_events_q(
+        q,
+        key_ids=key_ids,
+        service=service,
+        team_id=team_id,
+        key_id=key_id,
+        result=result,
+        teams_on=teams_on,
+    )
+    events = q.limit(5000).all()
+    owner_by_key = (
+        owner_meta_by_key_ids(
+            db, [e.api_key_id for e in events if e.api_key_id is not None]
+        )
+        if ops_mode
+        else {}
+    )
+
+    payload = []
+    for e in events:
+        row: dict[str, Any] = {
+            "created_at": e.created_at.isoformat() if e.created_at else None,
+            "key": e.key_label,
+            "service": e.service,
+            "method": e.method,
+            "path": e.path,
+            "host": e.host,
+            "client_ip": e.client_ip,
+            "model": e.model,
+            "status": e.status,
+            "result": e.result,
+            "duration_ms": e.duration_ms,
+            "tokens_in": e.tokens_in,
+            "tokens_out": e.tokens_out,
+            "audio_seconds": e.audio_seconds,
+            "response_chars": e.response_chars,
+            "watts": e.watts,
+            "watt_hours": e.watt_hours,
+            "power_status": getattr(e, "power_status", "") or "",
+            "cost_eur": e.cost_eur,
+            "cost_status": getattr(e, "cost_status", "") or "",
+            "cost_price_per_kwh": e.cost_price_per_kwh,
+            "pool_cost": e.pool_cost,
+        }
+        if ops_mode:
+            meta = owner_by_key.get(e.api_key_id) if e.api_key_id is not None else None
+            row["owner"] = (meta or {}).get("owner_name") or ""
+        if teams_on:
+            row["team"] = e.team_name
+        payload.append(row)
+
+    filename = "ops-usage.json" if ops_mode else "usage.json"
+    return JSONResponse(
+        payload,
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )

@@ -244,11 +244,13 @@ def energy_by_key(events: list) -> list[dict]:
                 "api_key_id": int(kid) if kid is not None else None,
                 "ok_count": 0,
                 "watt_hours": 0.0,
+                "cost": 0.0,
                 "watts": [],
             },
         )
         b["ok_count"] += 1
         b["watt_hours"] += wh
+        b["cost"] += float(getattr(e, "cost_eur", None) or 0)
         if label and b["key_label"] == "(unknown)":
             b["key_label"] = label
         if w is not None and float(w) > 0:
@@ -264,6 +266,7 @@ def energy_by_key(events: list) -> list[dict]:
                 "owner_name": "",
                 "ok_count": b["ok_count"],
                 "watt_hours": round(float(b["watt_hours"]), 4),
+                "cost": round(float(b["cost"]), 6),
                 "watts_avg": (sum(samples) / len(samples)) if samples else None,
             }
         )
@@ -338,12 +341,14 @@ def energy_by_owner(key_rows: list[dict]) -> list[dict]:
                 "owner_name": name,
                 "ok_count": 0,
                 "watt_hours": 0.0,
+                "cost": 0.0,
                 "watts": [],
                 "key_count": 0,
             },
         )
         b["ok_count"] += int(r.get("ok_count") or 0)
         b["watt_hours"] += float(r.get("watt_hours") or 0)
+        b["cost"] += float(r.get("cost") or 0)
         b["key_count"] += 1
         if r.get("watts_avg") is not None:
             b["watts"].append(float(r["watts_avg"]))
@@ -358,6 +363,7 @@ def energy_by_owner(key_rows: list[dict]) -> list[dict]:
                 "key_count": b["key_count"],
                 "ok_count": b["ok_count"],
                 "watt_hours": round(float(b["watt_hours"]), 4),
+                "cost": round(float(b["cost"]), 6),
                 "watts_avg": (sum(samples) / len(samples)) if samples else None,
             }
         )
@@ -417,6 +423,42 @@ def cost_by_key_ids(
         .all()
     )
     return {int(kid): round(float(c or 0), 6) for kid, c in rows if kid is not None}
+
+
+def cost_by_source(
+    db: Session,
+    key_ids: list[int] | None,
+    *,
+    since,
+) -> list[dict]:
+    """Cost attribution per source: which service produced which cost equivalent.
+
+    Sums frozen per-event cost snapshots (never reprices). Sources without
+    cost data still appear (requests/Wh give context); their cost sums to 0.
+    """
+    q = db.query(
+        UsageEvent.service,
+        func.count(UsageEvent.id),
+        func.sum(UsageEvent.watt_hours),
+        func.sum(UsageEvent.cost_eur),
+    ).filter(
+        UsageEvent.created_at >= since,
+        UsageEvent.result == "ok",
+    )
+    if key_ids is not None:
+        q = q.filter(UsageEvent.api_key_id.in_(key_ids)) if key_ids else q.filter(False)
+    rows = q.group_by(UsageEvent.service).all()
+    out = [
+        {
+            "service": (svc or "").strip() or "(unknown)",
+            "ok_count": int(n or 0),
+            "watt_hours": round(float(wh or 0), 4),
+            "cost": round(float(c or 0), 6),
+        }
+        for svc, n, wh, c in rows
+    ]
+    out.sort(key=lambda r: (-r["cost"], -r["ok_count"], r["service"]))
+    return out
 
 
 def model_perf_averages(

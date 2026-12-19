@@ -17,6 +17,7 @@ from ..usage_pages import (
     build_daily_page_context,
     build_usage_page_context,
     usage_csv_response,
+    usage_json_response,
 )
 
 router = APIRouter()
@@ -86,6 +87,29 @@ def ops_usage_export(
     owner_user_id: OptionalQueryInt = None,
 ):
     return usage_csv_response(
+        db,
+        user,
+        ops_mode=True,
+        service=service,
+        team_id=team_id,
+        key_id=key_id,
+        result=result,
+        owner_user_id=owner_user_id,
+    )
+
+
+@router.get("/ops/usage/export.json")
+def ops_usage_export_json(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[WebUser, Depends(require_platform_admin)],
+    service: str | None = None,
+    team_id: OptionalQueryInt = None,
+    key_id: OptionalQueryInt = None,
+    result: str | None = None,
+    owner_user_id: OptionalQueryInt = None,
+):
+    return usage_json_response(
         db,
         user,
         ops_mode=True,

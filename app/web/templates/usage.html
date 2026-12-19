@@ -10,6 +10,7 @@
   </div>
   <div class="page-actions">
     <a class="btn" href="{{ export_href }}">Export CSV</a>
+    <a class="btn" href="{{ export_json_href }}">Export JSON</a>
   </div>
 </header>
 
@@ -199,7 +200,7 @@
   <div class="table-wrap">
     <table class="table-compact">
       <thead>
-        <tr><th>Owner</th><th>Keys</th><th>OK</th><th>avg W</th><th>Wh</th></tr>
+        <tr><th>Owner</th><th>Keys</th><th>OK</th><th>avg W</th><th>Wh</th>{% if auth and auth.cost_display_enabled %}<th title="Cost equivalent · sum of per-request snapshots · estimate, not billing">Cost</th>{% endif %}</tr>
       </thead>
       <tbody>
       {% for r in energy_by_owner %}
@@ -213,6 +214,7 @@
           <td class="num">{{ r.ok_count }}</td>
           <td class="num">{% if r.watts_avg %}{{ '%.0f'|format(r.watts_avg) }}{% else %}—{% endif %}</td>
           <td class="num"><strong>{{ '%.3f'|format(r.watt_hours) }}</strong></td>
+          {% if auth and auth.cost_display_enabled %}<td class="num"><strong>{% if r.cost %}{{ format_money(r.cost, auth.currency) }}{% else %}—{% endif %}</strong></td>{% endif %}
         </tr>
       {% endfor %}
       </tbody>
@@ -232,7 +234,7 @@
   <div class="table-wrap">
     <table class="table-compact">
       <thead>
-        <tr><th>Owner</th><th>Key</th><th>OK</th><th>avg W</th><th>Wh</th></tr>
+        <tr><th>Owner</th><th>Key</th><th>OK</th><th>avg W</th><th>Wh</th>{% if auth and auth.cost_display_enabled %}<th title="Cost equivalent · sum of per-request snapshots · estimate, not billing">Cost</th>{% endif %}</tr>
       </thead>
       <tbody>
       {% for r in energy_by_key %}
@@ -246,6 +248,7 @@
           <td class="num">{{ r.ok_count }}</td>
           <td class="num">{% if r.watts_avg %}{{ '%.0f'|format(r.watts_avg) }}{% else %}—{% endif %}</td>
           <td class="num"><strong>{{ '%.3f'|format(r.watt_hours) }}</strong></td>
+          {% if auth and auth.cost_display_enabled %}<td class="num"><strong>{% if r.cost %}{{ format_money(r.cost, auth.currency) }}{% else %}—{% endif %}</strong></td>{% endif %}
         </tr>
       {% endfor %}
       </tbody>
@@ -253,6 +256,34 @@
   </div>
 </section>
 {% endif %}
+{% endif %}
+
+{% if ops_mode and auth and auth.cost_display_enabled and cost_by_source %}
+<section class="panel" id="cost-by-source">
+  <div class="panel-head">
+    <div class="panel-head-text">
+      <h2>Cost by source · {{ range_label }}</h2>
+      <p class="panel-sub">Which source produced which cost equivalent — sum of per-request snapshots · estimate, not billing.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="table-compact">
+      <thead>
+        <tr><th>Source</th><th>OK</th><th>Wh</th><th>Cost</th></tr>
+      </thead>
+      <tbody>
+      {% for r in cost_by_source %}
+        <tr>
+          <td class="mono">{{ r.service }}</td>
+          <td class="num">{{ r.ok_count }}</td>
+          <td class="num">{{ '%.3f'|format(r.watt_hours) }}</td>
+          <td class="num"><strong>{% if r.cost %}{{ format_money(r.cost, auth.currency) }}{% else %}—{% endif %}</strong></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
 {% endif %}
 
 <section class="panel" id="usage-models">
