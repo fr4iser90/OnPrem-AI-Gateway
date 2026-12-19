@@ -159,6 +159,7 @@ def services_update(
     engine_override: str = Form(""),
     max_concurrency: str = Form(""),
     queue_timeout_sec: str = Form(""),
+    tdp_watts: str = Form(""),
     name: str = Form(""),
     hardware: str = Form(""),
     temp_guard_enabled: str | None = Form(None),
@@ -201,10 +202,21 @@ def services_update(
         except ValueError:
             return None
 
+    def _opt_positive_float(raw: str, *, max_value: float) -> float | None:
+        s = (raw or "").strip().replace(",", ".")
+        if not s:
+            return None
+        try:
+            v = float(s)
+        except ValueError:
+            return None
+        return v if 0 < v <= max_value else None
+
     mc = _opt_int_field(max_concurrency)
     src.max_concurrency = mc if mc is not None else None
     qt = _opt_int_field(queue_timeout_sec)
     src.queue_timeout_sec = qt if qt and qt > 0 else None
+    src.tdp_watts = _opt_positive_float(tdp_watts, max_value=5000.0)
     src.hardware = normalize_hardware_label(hardware)
     err = rename_source(db, src, name or src.name)
     if err:

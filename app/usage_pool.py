@@ -38,22 +38,28 @@ class PoolDecision:
     watt_hours: float | None = None
 
 
-def observed_tokens_per_sec(db: Session, *, lookback: int = 40) -> float | None:
+def observed_tokens_per_sec(
+    db: Session, *, model: str | None = None, lookback: int = 40
+) -> float | None:
     """Mean tok/s from recent OK usage events (tokens ÷ wall duration).
 
     Prompt processing vs generation differ; this is a blunt average when
     enough metered calls exist — never a manual Settings knob.
+
+    ``model`` narrows the average to one model (PR 5): long-prompt and
+    short-generation calls of *different* models no longer blend together.
     """
     if lookback < 1:
         return None
+    q = db.query(UsageEvent).filter(
+        UsageEvent.duration_ms.isnot(None),
+        UsageEvent.duration_ms > 50,
+        UsageEvent.result == "ok",
+    )
+    if model:
+        q = q.filter(UsageEvent.model == model)
     rows = (
-        db.query(UsageEvent)
-        .filter(
-            UsageEvent.duration_ms.isnot(None),
-            UsageEvent.duration_ms > 50,
-            UsageEvent.result == "ok",
-        )
-        .order_by(UsageEvent.id.desc())
+        q.order_by(UsageEvent.id.desc())
         .limit(max(lookback * 4, 40))
         .all()
     )
@@ -73,13 +79,33 @@ def observed_tokens_per_sec(db: Session, *, lookback: int = 40) -> float | None:
     return round(sum(rates) / len(rates), 1)
 
 
-def resolve_tokens_per_sec(db: Session | None = None) -> float:
-    """Observed average when enough data; else a conservative fallback."""
+def resolve_tokens_per_sec(db: Session | None = None, model: str | None = None) -> float:
+    """Per-model observed average → fleet average → conservative fallback."""
     if db is not None:
+        if model:
+            obs = observed_tokens_per_sec(db, model=model)
+            if obs is not None and obs >= 1.0:
+                return obs
         obs = observed_tokens_per_sec(db)
         if obs is not None and obs >= 1.0:
             return obs
     return _FALLBACK_TOKENS_PER_SEC
+
+
+def source_tdp_watts(db: Session | None, service: str) -> float | None:
+    """Per-source TDP (W) for the Wh fallback ladder; None when unset/invalid."""
+    if db is None or not service:
+        return None
+    from .data.backends import get_source_by_name
+
+    src = get_source_by_name(db, service)
+    if src is None:
+        return None
+    try:
+        tdp = float(getattr(src, "tdp_watts", None) or 0)
+    except (TypeError, ValueError):
+        return None
+    return tdp if tdp > 0 else None
 
 
 def migrate_pool_to_token_budget(db: Session, auth: AuthSettings) -> bool:
@@ -329,10 +355,13 @@ def check_and_consume_pool(
     wh = None
     if watt_w > 0:
         watts = fetch_gpu_watts()
+        if watts is None:
+            # PR 5 ladder: sidecar silent → per-source TDP guess (estimate only).
+            watts = source_tdp_watts(db, service)
         wh = estimate_watt_hours(
             watts=watts,
             tokens=tokens,
-            tokens_per_sec=resolve_tokens_per_sec(db),
+            tokens_per_sec=resolve_tokens_per_sec(db, model),
         )
 
     cost = compute_cost(

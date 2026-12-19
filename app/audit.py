@@ -239,6 +239,7 @@ def finalize_usage_metering(
     tokens_out: int | None = None,
     pp_tok_s: float | None = None,
     tg_tok_s: float | None = None,
+    tdp_watts: float | None = None,
 ) -> None:
     """Patch UsageEvent after upstream finishes (real duration + sampled Wh + tokens)."""
     ev = db.get(UsageEvent, usage_id)
@@ -249,6 +250,16 @@ def finalize_usage_metering(
     prev_dur = ev.duration_ms
     prev_in = ev.tokens_in
     prev_out = ev.tokens_out
+    # PR 5 fallback ladder: sidecar samples first; without them the per-source
+    # TDP × real wall time gives an estimate. power_status stays untouched, so
+    # the cost badge reads "estimated" — it never masquerades as metered.
+    if (
+        (watt_hours is None or watt_hours < 0)
+        and tdp_watts is not None
+        and tdp_watts > 0
+        and duration_ms > 0
+    ):
+        watt_hours = round(float(tdp_watts) * (float(duration_ms) / 1000.0) / 3600.0, 6)
     ev.duration_ms = float(duration_ms)
     ev.watts = watts
     ev.watt_hours = watt_hours

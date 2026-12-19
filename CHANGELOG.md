@@ -5,6 +5,13 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Per-source TDP fallback** (0.4 PR 5): Services gain an optional `TDP W` field — when the sidecar has no samples, watt-hours are estimated from board power × real wall time and the cost badge reads "≈ estimated". Fallback ladder per source: sidecar samples → TDP estimate → `unavailable` (never a fabricated metered value). Also feeds the auth-time pool Wh guess
+- **Per-model tok/s calibration** (0.4 PR 5): token-rate estimates prefer the model's own observed average over the fleet-wide blend, so long-prompt and short-generation calls of different models no longer skew each other
+
 ## [0.4.0] — 2026-12-19
 
 ### Added

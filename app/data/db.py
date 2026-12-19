@@ -173,6 +173,7 @@ def _ensure_columns(eng) -> None:
             ("engine_override", "VARCHAR(64) DEFAULT ''"),
             ("max_concurrency", "INTEGER"),
             ("queue_timeout_sec", "INTEGER"),
+            ("tdp_watts", "FLOAT"),
         ],
         "service_grants": [
             ("user_id", "INTEGER"),

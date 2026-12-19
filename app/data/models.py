@@ -400,6 +400,9 @@ class BackendSource(Base):
     max_concurrency: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Per-source queue wait (sec). NULL = platform default in auth_settings.
     queue_timeout_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Optional board power (W) for the Wh fallback ladder when the sidecar has
+    # no samples: sidecar → TDP estimate → unavailable. NULL = fallback off.
+    tdp_watts: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
 class ModelAlias(Base):

@@ -671,6 +671,7 @@ def create_app() -> FastAPI:
         body: bytes,
         usage_id: int | None,
         probe_url: str = "",
+        tdp_watts: float | None = None,
         concurrency_lease: ConcurrencyLease | None = None,
         max_hold_sec: int = 0,
         anthropic_client: bool = False,
@@ -721,6 +722,7 @@ def create_app() -> FastAPI:
             "concurrency_lease": concurrency_lease,
             "hold_sec": clamp_max_hold_sec(max_hold_sec),
             "probe": (probe_url or "").strip(),
+            "tdp_watts": tdp_watts,
             "anthropic_model": anthropic_model,
         }
         hold_sec = conn["hold_sec"]
@@ -794,6 +796,7 @@ def create_app() -> FastAPI:
                     tokens_out=metrics.tokens_out,
                     pp_tok_s=metrics.pp_tok_s,
                     tg_tok_s=metrics.tg_tok_s,
+                    tdp_watts=conn.get("tdp_watts"),
                 )
             finally:
                 db.close()
@@ -914,6 +917,7 @@ def create_app() -> FastAPI:
                             int(prep.get("max_hold_sec") or 0)
                         )
                         conn["probe"] = (prep.get("probe_url") or "").strip()
+                        conn["tdp_watts"] = prep.get("tdp_watts")
                         if conn["probe"]:
                             power_status = "unreachable"
                         if prep.get("anthropic_model"):
@@ -1150,6 +1154,7 @@ def create_app() -> FastAPI:
                         watt_hours=wh,
                         upstream_status=502,
                         power_status=power_status if not samples else "metered",
+                        tdp_watts=conn.get("tdp_watts"),
                     )
                 finally:
                     db.close()
@@ -1632,6 +1637,7 @@ def create_app() -> FastAPI:
                         "body": work_body,
                         "usage_id": result.usage_event_id,
                         "probe_url": probe_url_for_source(src_row),
+                        "tdp_watts": getattr(src_row, "tdp_watts", None),
                         "concurrency_lease": entry_lease,
                         "max_hold_sec": int(
                             getattr(auth_cfg, "source_admission_max_hold_sec", 0) or 0
@@ -1829,6 +1835,7 @@ def create_app() -> FastAPI:
             body=body,
             usage_id=result.usage_event_id,
             probe_url=probe_url_for_source(src_row),
+            tdp_watts=getattr(src_row, "tdp_watts", None),
             concurrency_lease=entry_lease,
             max_hold_sec=int(getattr(auth_cfg, "source_admission_max_hold_sec", 0) or 0),
             anthropic_client=anthropic_client,
@@ -1955,6 +1962,7 @@ def create_app() -> FastAPI:
             body=body,
             usage_id=usage_id_int,
             probe_url=probe,
+            tdp_watts=getattr(src, "tdp_watts", None),
             concurrency_lease=lease,
             max_hold_sec=int(
                 getattr(auth_cfg, "source_admission_max_hold_sec", 0) or 0
