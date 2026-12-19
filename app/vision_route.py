@@ -43,7 +43,7 @@ def _parse_json_body(body: bytes | None, content_type: str | None) -> dict | Non
     if "application/json" not in ct and body[:1] not in (b"{", b"["):
         return None
     try:
-        payload = json.loads(body[:2_000_000].decode("utf-8", errors="ignore"))
+        payload = json.loads(body.decode("utf-8", errors="ignore"))
     except Exception:
         return None
     return payload if isinstance(payload, dict) else None

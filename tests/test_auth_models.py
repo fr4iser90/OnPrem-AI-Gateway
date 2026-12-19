@@ -45,3 +45,27 @@ def test_extract_model_from_large_chat_body():
     assert len(body) > 65536
     assert extract_model(body, "application/json") == model
     assert extract_request_model("chat", body, "application/json") == model
+
+
+def test_extract_model_when_model_key_follows_large_image_payload():
+    """Clients may serialize `model` after `messages`; a megabyte-scale base64
+    image must not push the model key beyond the extraction window."""
+    huge = "A" * 2_100_000
+    body = json.dumps(
+        {
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "image_url",
+                            "image_url": {"url": "data:image/jpeg;base64," + huge},
+                        }
+                    ],
+                }
+            ],
+            "model": "auto",
+        }
+    ).encode("utf-8")
+    assert len(body) > 2_000_000
+    assert extract_model(body, "application/json") == "auto"

@@ -54,6 +54,29 @@ def test_request_needs_vision_text_only():
     assert request_needs_vision(body, "application/json") is False
 
 
+def test_request_needs_vision_large_body():
+    """A megabyte-scale image part must not hide the vision detection (no truncated parse)."""
+    huge = "A" * 2_100_000
+    body = json.dumps(
+        {
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "image_url",
+                            "image_url": {"url": "data:image/jpeg;base64," + huge},
+                        }
+                    ],
+                }
+            ],
+            "model": "auto",
+        }
+    ).encode()
+    assert len(body) > 2_000_000
+    assert request_needs_vision(body, "application/json") is True
+
+
 def test_resolve_vl_sibling(tmp_path: Path):
     db = _session(tmp_path)
     db.add(

@@ -68,7 +68,7 @@ def check_temperature(db: Session, service: str) -> AuthResult | None:
 
 
 _JSON_STRING_FIELD_SCAN = 32768
-_JSON_FULL_PARSE_LIMIT = 2_000_000
+_JSON_FULL_PARSE_LIMIT = 32_000_000
 
 
 def _decode_json_string_literal(raw: str) -> str:
