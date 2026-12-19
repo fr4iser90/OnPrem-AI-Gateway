@@ -49,6 +49,24 @@ def me_page(
     )
     day = usage_stats(db, since=now - timedelta(days=1), key_ids=key_ids, tz=zone)
     gpu_on = _gpu_power_enabled(request, db)
+    auth = get_auth_settings(db)
+
+    from ...stats import month_summary
+
+    month = month_summary(db, key_ids=key_ids, tz=zone)
+
+    # Token-budget headroom (pool) — None when the user has no budget set.
+    budget = None
+    pool_limit = user.pool_limit
+    if pool_limit and pool_limit > 0:
+        pool_used = float(user.pool_used or 0.0)
+        budget = {
+            "limit": pool_limit,
+            "used": round(pool_used, 1),
+            "remaining": round(max(0.0, pool_limit - pool_used), 1),
+            "window_hours": int(getattr(auth, "pool_window_hours", 0) or 0),
+        }
+
     return templates.TemplateResponse(
         request,
         "me.html",
@@ -67,7 +85,9 @@ def me_page(
             "watt_hours_week": week["watt_hours"],
             "cost_day": day["cost"],
             "cost_week": week["cost"],
-            "auth": get_auth_settings(db),
+            "month": month,
+            "budget": budget,
+            "auth": auth,
             "gpu_power_enabled": gpu_on,
             "nav": "me",
             "is_admin": user.is_platform_admin,

@@ -9,6 +9,33 @@
 
 {% include "_pulse.html" %}
 
+{% if setup_open %}
+<section class="panel" id="setup-checklist">
+  <div class="panel-head">
+    <div class="panel-head-text">
+      <h2>Finish setup</h2>
+      <p class="panel-sub">{{ setup.done_n }}/{{ setup.total_n }} steps done — open items need your attention.</p>
+    </div>
+  </div>
+  <ol class="setup-steps">
+    {% for step in setup.steps %}
+    <li class="setup-step {% if step.done %}is-done{% else %}is-todo{% endif %}">
+      <div class="setup-step-main">
+        <span class="setup-mark">{% if step.done %}✓{% else %}{{ loop.index }}{% endif %}</span>
+        <div>
+          <strong>{{ step.title }}</strong>
+          <p class="muted text-sm mt-block">{{ step.detail }}</p>
+        </div>
+      </div>
+      {% if not step.done %}
+      <a class="btn btn-sm primary" href="{{ step.href }}">{{ step.cta }}</a>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+
 {% if gpu_power_enabled %}
 <section class="panel">
   <div class="panel-head">
@@ -116,6 +143,15 @@
       {% endfor %}
       </tbody>
     </table>
+  </div>
+</section>
+{% endif %}
+
+{% if not total_day and not total_week %}
+<section class="panel" id="no-traffic">
+  <div class="empty-state">
+    <p class="empty-state-title">No traffic yet</p>
+    <p class="empty-state-text">Charts fill in as requests come through. Check the fleet strip above, or make a first call with your API key (Help has the curl snippet).</p>
   </div>
 </section>
 {% endif %}

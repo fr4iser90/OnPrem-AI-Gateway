@@ -64,6 +64,7 @@ def dashboard(
     )
     flash_ok = request.session.pop("flash_ok", None)
     setup = setup_status(db)
+    setup_open = [s for s in setup["steps"] if not s.done]
     attention = attention_items(
         db,
         fleet=fleet,
@@ -120,6 +121,7 @@ def dashboard(
             "nav": "dashboard",
             "is_admin": True,
             "setup": setup,
+            "setup_open": setup_open,
             "gpu_power_enabled": gpu_on,
             "fleet": fleet,
             "fleet_summary": fleet_summary(fleet),

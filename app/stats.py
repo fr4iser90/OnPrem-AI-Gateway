@@ -282,6 +282,123 @@ def energy_by_key(events: list) -> list[dict]:
     return out
 
 
+def month_summary(
+    db: Session,
+    *,
+    key_ids: list[int] | None = None,
+    team_ids: set[int] | None = None,
+    tz: ZoneInfo | None = None,
+) -> dict:
+    """Calendar-month rollup from UsageDaily (PR 6): totals, previous-month
+    deltas, top models, per-key breakdown.
+
+    Cheap on purpose — reads the daily pre-aggregates, not raw events.
+    Cost values are the frozen per-event snapshots accumulated in cost_eur.
+    """
+    zone = tz or display_zone()
+    today = utcnow().astimezone(zone).date()
+    month_start = today.replace(day=1)
+    prev_month_end = month_start - timedelta(days=1)
+    prev_month_start = prev_month_end.replace(day=1)
+
+    def _scoped_rows(start, end):
+        q = db.query(UsageDaily).filter(
+            UsageDaily.day >= start, UsageDaily.day <= end
+        )
+        if key_ids is not None:
+            q = (
+                q.filter(UsageDaily.api_key_id.in_(key_ids))
+                if key_ids
+                else q.filter(False)
+            )
+        if team_ids is not None:
+            q = (
+                q.filter(UsageDaily.team_id.in_(team_ids))
+                if team_ids
+                else q.filter(False)
+            )
+        return q.all()
+
+    def _totals(rows):
+        return {
+            "requests": sum(r.ok_count for r in rows),
+            "tokens_in": sum(r.tokens_in for r in rows),
+            "tokens_out": sum(r.tokens_out for r in rows),
+            "watt_hours": round(sum(float(r.watt_hours or 0) for r in rows), 4),
+            "cost": round(sum(float(r.cost_eur or 0) for r in rows), 6),
+        }
+
+    cur_rows = _scoped_rows(month_start, today)
+    cur = _totals(cur_rows)
+    prev = _totals(_scoped_rows(prev_month_start, prev_month_end))
+
+    models: dict[str, dict] = {}
+    keys: dict[int | str, dict] = {}
+    for r in cur_rows:
+        if r.ok_count <= 0 and float(r.watt_hours or 0) <= 0:
+            continue
+        mname = (r.model or "").strip() or "(no model)"
+        mb = models.setdefault(
+            mname,
+            {
+                "model": mname,
+                "requests": 0,
+                "tokens": 0,
+                "watt_hours": 0.0,
+                "cost": 0.0,
+            },
+        )
+        mb["requests"] += r.ok_count
+        mb["tokens"] += (r.tokens_in or 0) + (r.tokens_out or 0)
+        mb["watt_hours"] += float(r.watt_hours or 0)
+        mb["cost"] += float(r.cost_eur or 0)
+        kid = r.api_key_id if r.api_key_id is not None else "none"
+        kb = keys.setdefault(
+            kid,
+            {
+                "api_key_id": r.api_key_id,
+                "key_label": (r.key_label or "").strip() or "(no key)",
+                "requests": 0,
+                "watt_hours": 0.0,
+                "cost": 0.0,
+            },
+        )
+        kb["requests"] += r.ok_count
+        kb["watt_hours"] += float(r.watt_hours or 0)
+        kb["cost"] += float(r.cost_eur or 0)
+
+    for mb in models.values():
+        mb["watt_hours"] = round(mb["watt_hours"], 4)
+        mb["cost"] = round(mb["cost"], 6)
+    for kb in keys.values():
+        kb["watt_hours"] = round(kb["watt_hours"], 4)
+        kb["cost"] = round(kb["cost"], 6)
+
+    def _delta_pct(metric: str) -> float | None:
+        c, p = cur[metric], prev[metric]
+        if p > 0:
+            return round((c - p) / p * 100.0, 1)
+        return None
+
+    top_models = sorted(
+        models.values(), key=lambda r: (-r["requests"], r["model"])
+    )[:8]
+    by_key = sorted(
+        keys.values(), key=lambda r: (-r["requests"], r["key_label"])
+    )[:10]
+
+    return {
+        "month_label": today.strftime("%B %Y"),
+        "prev_label": prev_month_end.strftime("%B %Y"),
+        "cur": cur,
+        "prev": prev,
+        "delta_pct": {m: _delta_pct(m) for m in ("requests", "watt_hours", "cost")},
+        "prev_has_data": prev["requests"] > 0 or prev["watt_hours"] > 0,
+        "top_models": top_models,
+        "by_key": by_key,
+    }
+
+
 def enrich_energy_with_owners(db: Session, rows: list[dict]) -> list[dict]:
     """Attach owner display names from ApiKey.owner_user_id."""
     from .data.models import ApiKey

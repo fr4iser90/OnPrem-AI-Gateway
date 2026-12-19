@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Per-source TDP fallback** (0.4 PR 5): Services gain an optional `TDP W` field — when the sidecar has no samples, watt-hours are estimated from board power × real wall time and the cost badge reads "≈ estimated". Fallback ladder per source: sidecar samples → TDP estimate → `unavailable` (never a fabricated metered value). Also feeds the auth-time pool Wh guess
 - **Per-model tok/s calibration** (0.4 PR 5): token-rate estimates prefer the model's own observed average over the fleet-wide blend, so long-prompt and short-generation calls of different models no longer skew each other
+- **Setup checklist on the ops dashboard** (0.4 PR 6): the existing `setup_status()` steps (sources / models / key / grants) render as a "Finish setup" panel whenever steps are still open — the checklist survives the wizard instead of vanishing with it
+- **User month dashboard on /me** (0.4 PR 6): calendar-month cards (requests, tokens in/out, energy, cost equivalent) with ▲/▼ deltas vs. the previous month, top-models table with energy/cost columns, per-key breakdown, and remaining token budget — all built cheaply from the `usage_daily` pre-aggregates (`stats.month_summary`), cost gated behind the same opt-in as everywhere else
+- **Honest empty states** (0.4 PR 6): "No traffic yet" panel on the ops dashboard and "No requests this month yet" on /me — next steps instead of blank charts
 
 ## [0.4.0] — 2026-12-19
 

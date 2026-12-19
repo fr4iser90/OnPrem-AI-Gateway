@@ -52,5 +52,117 @@
 </section>
 {% else %}
 {% include "_pulse.html" %}
+
+{% set m = month %}
+<section class="panel" id="month">
+  <div class="panel-head">
+    <div class="panel-head-text">
+      <h2>{{ m.month_label }}</h2>
+      <p class="panel-sub">
+        Calendar month so far{% if m.prev_has_data %} · compared with {{ m.prev_label }}{% endif %}.
+        {% if auth is defined and auth and auth.cost_display_enabled %}Cost equivalents are transparency estimates (energy × tariff), not billing.{% endif %}
+      </p>
+    </div>
+  </div>
+  {% if m.cur.requests or m.cur.tokens_in or m.cur.tokens_out %}
+  <div class="pulse-kpis">
+    <div>
+      <div class="pulse-kpi-label">Requests</div>
+      <div class="pulse-kpi-value">{{ '{:,}'.format(m.cur.requests) }}</div>
+      {% if m.delta_pct.requests is not none %}
+      <div class="muted hint-micro">{% if m.delta_pct.requests >= 0 %}▲{% else %}▼{% endif %} {{ '%.0f'|format(m.delta_pct.requests | abs) }}% vs {{ m.prev_label }}</div>
+      {% endif %}
+    </div>
+    <div>
+      <div class="pulse-kpi-label">Tokens in / out</div>
+      <div class="pulse-kpi-value">{{ '{:,}'.format(m.cur.tokens_in) }} / {{ '{:,}'.format(m.cur.tokens_out) }}</div>
+    </div>
+    {% if gpu_power_enabled %}
+    <div>
+      <div class="pulse-kpi-label">Energy · month</div>
+      <div class="pulse-kpi-value" title="Sum of per-request metered/fallback energy">{% if m.cur.watt_hours %}{{ '%.2f'|format(m.cur.watt_hours) }}<span class="unit">Wh</span>{% else %}—{% endif %}</div>
+      {% if m.delta_pct.watt_hours is not none %}
+      <div class="muted hint-micro">{% if m.delta_pct.watt_hours >= 0 %}▲{% else %}▼{% endif %} {{ '%.0f'|format(m.delta_pct.watt_hours | abs) }}% vs {{ m.prev_label }}</div>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% if auth is defined and auth and auth.cost_display_enabled %}
+    <div>
+      <div class="pulse-kpi-label">Cost equivalent · month</div>
+      <div class="pulse-kpi-value" title="Sum of per-request cost snapshots (energy × tariff) — estimate, not billing">{% if m.cur.cost %}{{ format_money(m.cur.cost, auth.currency) }}{% else %}—{% endif %}</div>
+      {% if m.delta_pct.cost is not none %}
+      <div class="muted hint-micro">{% if m.delta_pct.cost >= 0 %}▲{% else %}▼{% endif %} {{ '%.0f'|format(m.delta_pct.cost | abs) }}% vs {{ m.prev_label }}</div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  {% if m.top_models %}
+  <div class="table-wrap mt-block">
+    <table class="table-compact">
+      <thead>
+        <tr>
+          <th>Top models · {{ m.month_label }}</th>
+          <th class="num">Requests</th>
+          <th class="num">Tokens</th>
+          {% if gpu_power_enabled %}<th class="num">Wh</th>{% endif %}
+          {% if auth is defined and auth and auth.cost_display_enabled %}<th class="num">Cost</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in m.top_models %}
+        <tr>
+          <td class="mono">{{ r.model }}</td>
+          <td class="num">{{ '{:,}'.format(r.requests) }}</td>
+          <td class="num">{{ '{:,}'.format(r.tokens) }}</td>
+          {% if gpu_power_enabled %}<td class="num">{% if r.watt_hours %}{{ '%.2f'|format(r.watt_hours) }}{% else %}—{% endif %}</td>{% endif %}
+          {% if auth is defined and auth and auth.cost_display_enabled %}<td class="num">{% if r.cost %}{{ format_money(r.cost, auth.currency) }}{% else %}—{% endif %}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  {% if m.by_key %}
+  <div class="table-wrap mt-block">
+    <table class="table-compact">
+      <thead>
+        <tr>
+          <th>Per key · {{ m.month_label }}</th>
+          <th class="num">Requests</th>
+          {% if gpu_power_enabled %}<th class="num">Wh</th>{% endif %}
+          {% if auth is defined and auth and auth.cost_display_enabled %}<th class="num">Cost</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in m.by_key %}
+        <tr>
+          <td class="mono">{{ r.key_label }}</td>
+          <td class="num">{{ '{:,}'.format(r.requests) }}</td>
+          {% if gpu_power_enabled %}<td class="num">{% if r.watt_hours %}{{ '%.2f'|format(r.watt_hours) }}{% else %}—{% endif %}</td>{% endif %}
+          {% if auth is defined and auth and auth.cost_display_enabled %}<td class="num">{% if r.cost %}{{ format_money(r.cost, auth.currency) }}{% else %}—{% endif %}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="empty-state">
+    <p class="empty-state-title">No requests this month yet</p>
+    <p class="empty-state-text">Usage rolls up here as soon as your first call lands — smoke-test with the curl snippet above, or see Help.</p>
+  </div>
+  {% endif %}
+
+  {% if budget %}
+  <div class="pulse-kpis mt-block">
+    <div>
+      <div class="pulse-kpi-label">Budget remaining</div>
+      <div class="pulse-kpi-value" title="Token budget: {{ '{:,.0f}'.format(budget.used) }} of {{ '{:,}'.format(budget.limit) }} used{% if budget.window_hours %} · resets every {{ budget.window_hours }} h{% endif %}">{{ '{:,.0f}'.format(budget.remaining) }}</div>
+    </div>
+  </div>
+  {% endif %}
+</section>
 {% endif %}
 {% endblock %}
