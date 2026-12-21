@@ -399,6 +399,59 @@ def month_summary(
     }
 
 
+def usage_daily_rollup(
+    db: Session,
+    *,
+    since_day,
+) -> dict[int | None, dict[str, float]]:
+    """Per-key usage rollup from the UsageDaily pre-aggregates.
+
+    Feeds the admin "Usage by user" panel on /users. Sums ok requests,
+    deny+rate-limit hits, tokens, watt-hours and the frozen per-event cost
+    snapshots in cost_eur — never reprices from the current tariff. Keys
+    with no rows in the window are absent (the caller renders zero rows);
+    the ``None`` key collects usage of ownerless or orphaned (deleted) keys.
+    """
+    rows = (
+        db.query(
+            UsageDaily.api_key_id,
+            func.sum(UsageDaily.ok_count),
+            func.sum(UsageDaily.deny_count + UsageDaily.rate_limit_count),
+            func.sum(UsageDaily.tokens_in),
+            func.sum(UsageDaily.tokens_out),
+            func.sum(UsageDaily.watt_hours),
+            func.sum(UsageDaily.cost_eur),
+        )
+        .filter(UsageDaily.day >= since_day)
+        .group_by(UsageDaily.api_key_id)
+        .all()
+    )
+    out: dict[int | None, dict[str, float]] = {}
+    for kid, ok_n, deny_n, tin, tout, wh, cost in rows:
+        key = int(kid) if kid is not None else None
+        b = out.setdefault(
+            key,
+            {
+                "ok": 0,
+                "denies": 0,
+                "tokens_in": 0,
+                "tokens_out": 0,
+                "watt_hours": 0.0,
+                "cost": 0.0,
+            },
+        )
+        b["ok"] += int(ok_n or 0)
+        b["denies"] += int(deny_n or 0)
+        b["tokens_in"] += int(tin or 0)
+        b["tokens_out"] += int(tout or 0)
+        b["watt_hours"] += float(wh or 0.0)
+        b["cost"] += float(cost or 0.0)
+    for b in out.values():
+        b["watt_hours"] = round(b["watt_hours"], 4)
+        b["cost"] = round(b["cost"], 6)
+    return out
+
+
 def enrich_energy_with_owners(db: Session, rows: list[dict]) -> list[dict]:
     """Attach owner display names from ApiKey.owner_user_id."""
     from .data.models import ApiKey

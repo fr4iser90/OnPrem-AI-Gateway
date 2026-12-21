@@ -5,6 +5,12 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Usage by user** panel on Users & Access (admin): per-user rollup from the `usage_daily` pre-aggregates — requests (with deny/429 count), tokens in→out, optional Wh (metering gate) and cost equivalent (opt-in gate, frozen per-event snapshots — never repriced), token-budget usage with 85/95 % warn badges, and last key activity. 7d/30d range switch, drill-down links into Ops usage per owner, honest empty state, and an "Unattributed" row for ownerless or orphaned (deleted) key usage. Teams mode notes that team-owned keys stay unattributed
+
 ## [0.5.1] — 2026-12-19
 
 ### Added

@@ -158,6 +158,84 @@
   </div>
 </section>
 
+{% if users %}
+<section class="panel" id="usage-by-user">
+  <div class="panel-head row-between">
+    <div class="panel-head-text">
+      <h2>Usage by user · {{ usage_range }}d</h2>
+      <p class="panel-sub">Daily rollups · ok requests · <a href="/ops/usage">Full events</a>{% if gpu_power_enabled %} · Wh from metered requests or TDP estimates{% endif %}{% if auth and auth.cost_display_enabled %} · cost equivalents are estimates, not billing{% endif %}</p>
+    </div>
+    <div class="actions actions-inline">
+      <a class="btn-sm {% if usage_range == 7 %}primary{% endif %}" href="/users?usage_range=7">7d</a>
+      <a class="btn-sm {% if usage_range == 30 %}primary{% endif %}" href="/users?usage_range=30">30d</a>
+    </div>
+  </div>
+  {% if teams_enabled %}
+  <div class="banner-info">Teams mode — team-owned keys are not attributed to a user. Team usage lives in <a href="/ops/usage">Ops usage</a> (Team filter).</div>
+  {% endif %}
+  {% if usage_has_any %}
+  <div class="table-wrap">
+    <table class="table-compact">
+      <thead>
+        <tr>
+          <th>User</th>
+          <th class="num">Requests · {{ usage_range }}d</th>
+          <th class="num">Tokens · {{ usage_range }}d</th>
+          {% if gpu_power_enabled %}<th class="num" title="Approximate GPU energy — metered requests or TDP estimate">Wh · {{ usage_range }}d</th>{% endif %}
+          {% if auth and auth.cost_display_enabled %}<th class="num" title="Sum of per-request cost snapshots (energy × tariff) — estimate, not billing; requests without metering data contribute nothing">Cost · {{ usage_range }}d</th>{% endif %}
+          <th>Budget</th>
+          <th>Last seen · UTC</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for u in users %}
+        {% set r = usage_rows.get(u.id) %}
+        <tr id="usage-row-{{ u.id }}" class="{% if not u.is_active or not r.has_any %}row-muted{% endif %}">
+          <td><a href="/ops/usage?owner_user_id={{ u.id }}&amp;range={{ usage_range }}"><strong>{{ display_names.get(u.id, u.username) }}</strong></a></td>
+          <td class="num mono">{{ '{:,}'.format(r.ok) }}{% if r.denies %} <span class="muted text-sm">· {{ '{:,}'.format(r.denies) }} deny/429</span>{% endif %}</td>
+          <td class="num mono">{% if r.tokens_in or r.tokens_out %}{{ '{:,}'.format(r.tokens_in) }}→{{ '{:,}'.format(r.tokens_out) }}{% else %}—{% endif %}</td>
+          {% if gpu_power_enabled %}
+          <td class="num mono">{% if r.watt_hours %}{{ '%.2f'|format(r.watt_hours) }}{% else %}—{% endif %}</td>
+          {% endif %}
+          {% if auth and auth.cost_display_enabled %}
+          <td class="num mono">{% if r.cost %}{{ format_money(r.cost, auth.currency) }}{% else %}—{% endif %}</td>
+          {% endif %}
+          <td>
+            {% if u.pool_limit and u.pool_limit > 0 %}
+              {% set budget_pct = ((u.pool_used or 0) / u.pool_limit) * 100 %}
+              {% if budget_pct >= 95 %}{% set budget_cls = 'badge deny' %}{% elif budget_pct >= 85 %}{% set budget_cls = 'badge rate' %}{% else %}{% set budget_cls = 'badge badge-muted' %}{% endif %}
+              <span class="{{ budget_cls }} mono" title="Token budget · {{ '%.0f'|format(budget_pct) }}% used{% if pool_window %} · resets every {{ pool_window }}h{% endif %}">{{ '{:,.0f}'.format(u.pool_used or 0) }} / {{ '{:,}'.format(u.pool_limit) }} tok{% if pool_window %} / {{ pool_window }}h{% endif %}</span>
+            {% else %}
+              <span class="muted">—</span>
+            {% endif %}
+          </td>
+          <td class="mono">{% if r.last_seen %}{{ r.last_seen }}{% else %}—{% endif %}</td>
+        </tr>
+      {% endfor %}
+      {% if usage_unattributed %}
+        {% set r = usage_unattributed %}
+        <tr class="row-muted" title="Usage from keys without an owner — deleted keys or admin keys">
+          <td><span class="muted">Unattributed</span></td>
+          <td class="num mono">{{ '{:,}'.format(r.ok) }}{% if r.denies %} <span class="muted text-sm">· {{ '{:,}'.format(r.denies) }} deny/429</span>{% endif %}</td>
+          <td class="num mono">{% if r.tokens_in or r.tokens_out %}{{ '{:,}'.format(r.tokens_in) }}→{{ '{:,}'.format(r.tokens_out) }}{% else %}—{% endif %}</td>
+          {% if gpu_power_enabled %}<td class="num mono">{% if r.watt_hours %}{{ '%.2f'|format(r.watt_hours) }}{% else %}—{% endif %}</td>{% endif %}
+          {% if auth and auth.cost_display_enabled %}<td class="num mono">{% if r.cost %}{{ format_money(r.cost, auth.currency) }}{% else %}—{% endif %}</td>{% endif %}
+          <td><span class="muted">—</span></td>
+          <td class="mono">—</td>
+        </tr>
+      {% endif %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p class="empty-state-title">No usage yet</p>
+    <p class="empty-state-text">No requests recorded in the last {{ usage_range }} days. Numbers appear here after the first API calls through the users' keys.</p>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
 {% if not teams_enabled %}
 <details class="panel panel-details" {% if not users %}open{% endif %}>
   <summary><strong>Add people</strong> — invite link or create account</summary>

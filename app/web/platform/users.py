@@ -18,6 +18,7 @@ from ..session import require_platform_admin
 from ..shared import (
     templates,
     _collect_models_from_form,
+    _gpu_power_enabled,
     _parse_model_checks,
     _parse_services,
     _teams_on,
@@ -31,6 +32,7 @@ def users_list(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[WebUser, Depends(require_platform_admin)],
+    usage_range: str | None = None,
 ):
     from ...data.grants import (
         AccessCeiling,
@@ -101,6 +103,85 @@ def users_list(
             if key.owner_user_id is not None:
                 user_keys[key.owner_user_id].append(key)
 
+    # Usage-by-user panel: UsageDaily rollup per owner (admin overview).
+    # Reads the daily pre-aggregates only — never raw events, never reprices.
+    from ...stats import days_window_start, usage_daily_rollup, zone_from_request
+
+    range_days = 30 if str(usage_range or "").strip().lower() in {"30", "30d"} else 7
+    zone = zone_from_request(request, user)
+    since_day = days_window_start(zone, days=range_days).date()
+    rollup = usage_daily_rollup(db, since_day=since_day)
+
+    # Key → owner map + last activity, in both teams modes (the user_keys
+    # query above only runs outside teams mode and feeds the manage column).
+    usage_key_rows = (
+        db.query(ApiKey.id, ApiKey.owner_user_id, ApiKey.last_used_at)
+        .filter(ApiKey.owner_user_id.in_(user_ids))
+        .all()
+        if user_ids
+        else []
+    )
+    owner_of_key = {int(kid): oid for kid, oid, _ts in usage_key_rows}
+    last_seen_by_owner: dict[int, object] = {}
+    for _kid, oid, ts in usage_key_rows:
+        if oid is None or ts is None:
+            continue
+        cur_ts = last_seen_by_owner.get(oid)
+        if cur_ts is None or ts > cur_ts:
+            last_seen_by_owner[oid] = ts
+
+    def _blank_usage_row() -> dict:
+        return {
+            "ok": 0,
+            "denies": 0,
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "watt_hours": 0.0,
+            "cost": 0.0,
+            "last_seen": None,
+            "has_any": False,
+        }
+
+    usage_rows: dict[int, dict] = {uid: _blank_usage_row() for uid in user_ids}
+    unattributed = _blank_usage_row()
+    for kid, agg in rollup.items():
+        oid = owner_of_key.get(kid) if kid is not None else None
+        row = usage_rows.get(oid) if oid is not None else None
+        if row is None:
+            # Ownerless (admin) keys and orphaned rows of deleted keys.
+            row = unattributed
+        row["ok"] += int(agg["ok"])
+        row["denies"] += int(agg["denies"])
+        row["tokens_in"] += int(agg["tokens_in"])
+        row["tokens_out"] += int(agg["tokens_out"])
+        row["watt_hours"] += float(agg["watt_hours"])
+        row["cost"] += float(agg["cost"])
+    for uid, row in usage_rows.items():
+        ts = last_seen_by_owner.get(uid)
+        if ts is not None:
+            row["last_seen"] = ts.strftime("%Y-%m-%d %H:%M")
+        row["watt_hours"] = round(row["watt_hours"], 4)
+        row["cost"] = round(row["cost"], 6)
+        row["has_any"] = bool(
+            row["ok"]
+            or row["denies"]
+            or row["tokens_in"]
+            or row["tokens_out"]
+            or row["watt_hours"]
+            or row["cost"]
+            or row["last_seen"]
+        )
+    unattributed["watt_hours"] = round(unattributed["watt_hours"], 4)
+    unattributed["cost"] = round(unattributed["cost"], 6)
+    unattributed["has_any"] = bool(
+        unattributed["ok"]
+        or unattributed["denies"]
+        or unattributed["tokens_in"]
+        or unattributed["tokens_out"]
+        or unattributed["watt_hours"]
+        or unattributed["cost"]
+    )
+
     return templates.TemplateResponse(
         request,
         "users.html",
@@ -138,6 +219,14 @@ def users_list(
             "key_create_blocked": key_create_blocked,
             "display_names": {u.id: user_display_name(u) for u in users},
             "needs_username": {u.id: user_needs_username(u) for u in users},
+            "auth": auth,
+            "pool_window": pool_window,
+            "usage_rows": usage_rows,
+            "usage_unattributed": unattributed if unattributed["has_any"] else None,
+            "usage_range": range_days,
+            "usage_has_any": any(r["has_any"] for r in usage_rows.values())
+            or unattributed["has_any"],
+            "gpu_power_enabled": _gpu_power_enabled(request, db),
         },
     )
 
