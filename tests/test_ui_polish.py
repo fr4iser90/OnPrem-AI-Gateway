@@ -69,6 +69,8 @@ def test_me_panel_shared_grid_and_wh_separators(admin_client):
     per_key = resp.text[resp.text.index("Per key ·"):]
     assert ">Tokens</th>" in per_key
     assert "150" in per_key
+    # Both month tables carry the fixed-grid class → identical column widths
+    assert resp.text.count('class="table-compact month-table"') == 2
 
 
 def test_help_shows_context_lengths(admin_client):

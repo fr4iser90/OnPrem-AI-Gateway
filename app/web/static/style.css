@@ -2160,6 +2160,14 @@ textarea { min-height: 110px; font-family: var(--mono); font-size: 0.85rem; }
 }
 .chart-table td.num { text-align: right; }
 
+/* Month panel: fixed column grid — the two stacked tables (top models /
+   per key) must line up column for column. Auto layout derives widths
+   from content, so the name column drifted and shifted every numeric
+   column between the two tables. */
+.month-table { table-layout: fixed; }
+.month-table th:first-child,
+.month-table td:first-child { width: 40%; }
+
 .privacy-list { line-height: 1.55; color: var(--text); padding-left: 1.2rem; }
 .privacy-list li { margin-bottom: 0.5rem; }
 

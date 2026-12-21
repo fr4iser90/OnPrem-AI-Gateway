@@ -5,6 +5,12 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Month tables share one fixed column grid**: both stacked tables (top models / per key) use `table-layout: fixed` with a 40 % name column, so their columns line up exactly instead of drifting with content width (follow-up to 0.5.4)
+
 ## [0.5.4] — 2026-12-21
 
 ### Added
