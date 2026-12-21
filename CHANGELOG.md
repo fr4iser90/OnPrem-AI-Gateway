@@ -5,6 +5,12 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Key access view**: an "Access" expand on every key row (/keys) shows what the key may actually call — sources, all callable models grouped by kind (with per-request context budget), aliases incl. resolved targets (fleet-follow "was" notes included), and a routing & limits block (tie-break with platform-default note, preferred source, soft-fill sampling, rpm/concurrency/daily/priority, model limits). The view renders the same primitives as `GET /v1/models`, so the UI cannot diverge from what clients resolve; deep-linkable via `/keys?access=N`, permission identical to key editing. /me gains a compact "Your access" panel (per key: sources + model/alias counts + details link)
+
 ## [0.5.2] — 2026-12-21
 
 ### Added

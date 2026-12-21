@@ -1,0 +1,111 @@
+{# Read-only "what may this key call" view under the keys table row.
+   Expects the key_access_context() dict (app/web/access_view.py). #}
+<tr class="grant-expand-row key-expand-row key-access-row" id="key-access" data-key-for="{{ key.id }}">
+  <td colspan="{{ 10 if teams_enabled else 9 }}">
+    <div class="grant-expand grant-expand--key">
+      <div class="grant-expand-head">
+        <p class="grant-expand-title mt-0">Access · <span class="mono">{{ key.label }}</span></p>
+        <div class="grant-expand-actions">
+          <button type="button" class="btn btn-sm" data-key-collapse>Collapse</button>
+        </div>
+      </div>
+      {% if grant_empty %}
+      <p class="error mt-0" role="alert">No sources in your grant yet — ask an admin to grant access first.</p>
+      {% else %}
+      <p class="muted text-sm mt-0">
+        Grant: {{ ceiling_label }} · mirrors <span class="mono">GET /v1/models</span> for this key — what you see here is what resolves.
+      </p>
+
+      <div class="field field-gap-sm">
+        <label>Sources</label>
+        <p class="m-0">
+          {% for s in services %}<span class="badge">{{ s }}</span> {% endfor %}
+        </p>
+      </div>
+
+      <div class="field field-gap">
+        <label>Models you can call <span class="muted label-normal">— {{ model_total }} total</span></label>
+        {% for kind, rows in model_groups %}
+        <p class="muted text-sm mt-half">{{ kind }}</p>
+        <div class="table-wrap">
+          <table class="table-compact">
+            <tbody>
+              {% for r in rows %}
+              <tr>
+                <td class="mono">{{ r.model_id }}</td>
+                <td class="muted">{{ r.source_name }}</td>
+                <td class="mono num muted">{% if r.ctx is not none %}{{ "{:,}".format(r.ctx) }} tok ctx{% else %}—{% endif %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="muted text-sm">No catalog models visible for this grant yet — sync the sources or wait for the catalog.</p>
+        {% endfor %}
+      </div>
+
+      <div class="field field-gap">
+        <label>Aliases <span class="muted label-normal">— public model ids your clients can pass</span></label>
+        {% if aliases %}
+        <div class="table-wrap">
+          <table class="table-compact">
+            <tbody>
+              {% for a in aliases %}
+              <tr>
+                <td class="mono">{{ a.alias_id }}</td>
+                <td class="mono muted">→ {{ a.resolved_model }}{% if a.was_target %} <span class="muted text-xs">(was {{ a.was_target }})</span>{% endif %}</td>
+                <td class="mono num muted">{% if a.ctx is not none %}{{ "{:,}".format(a.ctx) }} tok ctx{% else %}—{% endif %}</td>
+              </tr>
+              {% if a.description %}
+              <tr>
+                <td></td>
+                <td colspan="2" class="muted text-xs">{{ a.description }}</td>
+              </tr>
+              {% endif %}
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="muted text-sm">No aliases configured — clients must pass a concrete model id from the list above.</p>
+        {% endif %}
+      </div>
+
+      <div class="field field-gap">
+        <label>Routing &amp; limits</label>
+        <div class="table-wrap">
+          <table class="table-compact">
+            <tbody>
+              <tr>
+                <td class="muted">Tie-break</td>
+                <td>{{ strategy_label }}{% if not strategy_from_key %} <span class="muted text-xs">(platform default)</span>{% endif %}</td>
+              </tr>
+              <tr>
+                <td class="muted">Preferred source</td>
+                <td>{% if preferred_source %}{{ preferred_source }}{% else %}<span class="muted">inherit</span>{% endif %}</td>
+              </tr>
+              <tr>
+                <td class="muted">Soft-fill sampling</td>
+                <td>{% if sampling_profile %}{{ sampling_profile }}{% else %}<span class="muted">—</span>{% endif %}</td>
+              </tr>
+              <tr>
+                <td class="muted">RPM / concurrency</td>
+                <td class="mono">{{ rpm_limit if rpm_limit is not none else '∅' }} / {{ concurrency_limit if concurrency_limit is not none else '∅' }}</td>
+              </tr>
+              <tr>
+                <td class="muted">Daily quota / priority</td>
+                <td class="mono">{{ daily_quota if daily_quota is not none else '∅' }} / {{ priority if priority is not none else '∅' }}</td>
+              </tr>
+              <tr>
+                <td class="muted">Model limits</td>
+                <td class="mono">{% if model_limits_text %}{{ model_limits_text }}{% else %}<span class="muted">—</span>{% endif %}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </td>
+</tr>

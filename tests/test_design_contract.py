@@ -99,6 +99,7 @@ PAGE_KIND: dict[str, str] = {
     "_settings_privacy.html": "fragment",
     "_settings_system.html": "fragment",
     "_key_edit_expand.html": "fragment",
+    "_key_access_expand.html": "fragment",
     "_user_grant_form.html": "fragment",
     "_user_grant_expand.html": "fragment",
     "_user_grant_limits_expand.html": "fragment",

@@ -75,6 +75,10 @@ def me_page(
 
     month = month_summary(db, key_ids=key_ids, tz=zone)
 
+    from ..access_view import keys_access_summary
+
+    access_rows = keys_access_summary(db, keys)
+
     # Token-budget headroom (pool) — None when the user has no budget set.
     budget = None
     pool_limit = user.pool_limit
@@ -107,6 +111,7 @@ def me_page(
             "cost_week": week["cost"],
             "month": month,
             "budget": budget,
+            "access_rows": access_rows,
             "smtp_ok": smtp_ready(get_smtp(db)),
             "auth": auth,
             "gpu_power_enabled": gpu_on,

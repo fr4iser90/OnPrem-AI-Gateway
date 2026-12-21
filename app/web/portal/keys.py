@@ -384,6 +384,27 @@ def keys_edit_partial(
     return templates.TemplateResponse(request, "_key_edit_expand.html", ctx)
 
 
+@router.get("/keys/{key_id}/access", response_class=HTMLResponse)
+def keys_access_partial(
+    key_id: int,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[WebUser, Depends(require_user)],
+):
+    """Read-only "what may this key call" expand — same data as GET /v1/models."""
+    from ..access_view import key_access_context
+    from ..accounts import get_auth_settings
+
+    api_key = _load_editable_key(db, key_id)
+    if not api_key:
+        return HTMLResponse("Key not found", status_code=404)
+    if not can_access_key(user, api_key, teams_enabled=_teams_on(db)):
+        raise Forbidden()
+    ctx = key_access_context(db, api_key, auth=get_auth_settings(db))
+    ctx["teams_enabled"] = _teams_on(db)
+    return templates.TemplateResponse(request, "_key_access_expand.html", ctx)
+
+
 @router.post("/keys/{key_id}")
 async def keys_update(
     key_id: int,

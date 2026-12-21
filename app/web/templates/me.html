@@ -164,6 +164,44 @@
   </div>
   {% endif %}
 </section>
+
+<section class="panel" id="access">
+  <div class="panel-head">
+    <div class="panel-head-text">
+      <h2>Your access</h2>
+      <p class="panel-sub">What each key may call — mirrors <span class="mono">GET /v1/models</span>, no curl needed.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="table-compact">
+      <thead>
+        <tr>
+          <th>Key</th>
+          <th>Sources</th>
+          <th>Can call</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in access_rows %}
+        <tr id="access-row-{{ row.key.id }}">
+          <td>
+            {{ row.key.label }}
+            {% if not row.key.is_active %}<span class="badge off">revoked</span>{% endif %}
+          </td>
+          <td>
+            {% for s in row.services %}<span class="badge">{{ s }}</span> {% else %}<span class="muted">none</span>{% endfor %}
+          </td>
+          <td class="muted">{{ row.model_count }} models · {{ row.alias_count }} aliases</td>
+          <td class="actions">
+            <a class="btn btn-sm" href="/keys?access={{ row.key.id }}">Details</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
 {% endif %}
 
 <section class="panel" id="notifications">

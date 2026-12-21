@@ -117,6 +117,7 @@ ANTHROPIC_API_KEY={{ flash_key }}
           {% else %}<span class="badge off">revoked</span>{% endif %}
         </td>
         <td class="actions">
+          <a class="btn btn-sm" href="/keys?access={{ k.id }}" data-key-access="{{ k.id }}">Access</a>
           <a class="btn btn-sm" href="/keys?edit={{ k.id }}" data-key-edit="{{ k.id }}">Edit</a>
           <form method="post" action="/keys/{{ k.id }}/rotate">
             <button class="btn-sm" type="submit">Rotate</button>
