@@ -80,7 +80,7 @@
     {% if gpu_power_enabled %}
     <div>
       <div class="pulse-kpi-label">Energy · month</div>
-      <div class="pulse-kpi-value" title="Sum of per-request metered/fallback energy">{% if m.cur.watt_hours %}{{ '%.2f'|format(m.cur.watt_hours) }}<span class="unit">Wh</span>{% else %}—{% endif %}</div>
+      <div class="pulse-kpi-value" title="Sum of per-request metered/fallback energy">{% if m.cur.watt_hours %}{{ '{:,.2f}'.format(m.cur.watt_hours) }}<span class="unit">Wh</span>{% else %}—{% endif %}</div>
       {% if m.delta_pct.watt_hours is not none %}
       <div class="muted hint-micro">{% if m.delta_pct.watt_hours >= 0 %}▲{% else %}▼{% endif %} {{ '%.0f'|format(m.delta_pct.watt_hours | abs) }}% vs {{ m.prev_label }}</div>
       {% endif %}
@@ -115,7 +115,7 @@
           <td class="mono">{{ r.model }}</td>
           <td class="num">{{ '{:,}'.format(r.requests) }}</td>
           <td class="num">{{ '{:,}'.format(r.tokens) }}</td>
-          {% if gpu_power_enabled %}<td class="num">{% if r.watt_hours %}{{ '%.2f'|format(r.watt_hours) }}{% else %}—{% endif %}</td>{% endif %}
+          {% if gpu_power_enabled %}<td class="num">{% if r.watt_hours %}{{ '{:,.2f}'.format(r.watt_hours) }}{% else %}—{% endif %}</td>{% endif %}
           {% if auth is defined and auth and auth.cost_display_enabled %}<td class="num">{% if r.cost %}{{ format_money(r.cost, auth.currency) }}{% else %}—{% endif %}</td>{% endif %}
         </tr>
         {% endfor %}
@@ -131,6 +131,7 @@
         <tr>
           <th>Per key · {{ m.month_label }}</th>
           <th class="num">Requests</th>
+          <th class="num">Tokens</th>
           {% if gpu_power_enabled %}<th class="num">Wh</th>{% endif %}
           {% if auth is defined and auth and auth.cost_display_enabled %}<th class="num">Cost</th>{% endif %}
         </tr>
@@ -140,7 +141,8 @@
         <tr>
           <td class="mono">{{ r.key_label }}</td>
           <td class="num">{{ '{:,}'.format(r.requests) }}</td>
-          {% if gpu_power_enabled %}<td class="num">{% if r.watt_hours %}{{ '%.2f'|format(r.watt_hours) }}{% else %}—{% endif %}</td>{% endif %}
+          <td class="num">{{ '{:,}'.format(r.tokens) }}</td>
+          {% if gpu_power_enabled %}<td class="num">{% if r.watt_hours %}{{ '{:,.2f}'.format(r.watt_hours) }}{% else %}—{% endif %}</td>{% endif %}
           {% if auth is defined and auth and auth.cost_display_enabled %}<td class="num">{% if r.cost %}{{ format_money(r.cost, auth.currency) }}{% else %}—{% endif %}</td>{% endif %}
         </tr>
         {% endfor %}

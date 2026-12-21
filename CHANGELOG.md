@@ -5,6 +5,17 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Context lengths on /help**: recommended model ids and aliases show the per-request context budget (`· N tok ctx`) plus a one-line hint, so clients configure their context window correctly instead of guessing
+
+### Fixed
+
+- **Month panel alignment**: the per-key table gains a Tokens column, so both month tables share one column grid and their columns line up vertically; Wh values get thousands separators like every other count
+- **Stale JS after a release**: all static assets are requested with `?v={{ app_version }}`, so a deploy swaps browser-cached scripts/styles instead of leaving old handlers behind (e.g. a new button whose click handler never loads)
+
 ## [0.5.3] — 2026-12-21
 
 ### Added

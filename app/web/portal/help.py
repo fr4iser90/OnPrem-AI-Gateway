@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
+from ...data.catalog import context_length_for_model, list_catalog
 from ...data.db import get_db
 from ...data.models import WebUser
 from ...model_aliases import list_aliases
@@ -28,6 +29,13 @@ def help_page(
     user: Annotated[WebUser, Depends(require_user)],
 ):
     auth = get_auth_settings(db)
+    # Per-request context budget per model id, so help can tell clients what
+    # context window to configure (first catalog row wins for dup ids).
+    ctx_by_model: dict[str, int | None] = {}
+    for row in list_catalog(db):
+        mid = (row.model_id or "").strip()
+        if mid and mid not in ctx_by_model:
+            ctx_by_model[mid] = context_length_for_model(row)
     auto_rows = []
     for alias, attr, label in (
         ("auto", "auto_model_default", "Daily chat / coding"),
@@ -36,12 +44,16 @@ def help_page(
     ):
         target = (getattr(auth, attr, None) or "").strip()
         if target:
-            auto_rows.append({"id": alias, "label": label, "target": target})
+            auto_rows.append(
+                {"id": alias, "label": label, "target": target,
+                 "ctx": ctx_by_model.get(target)}
+            )
     aliases = [
         {
             "id": a.alias_id,
             "target": (a.target_model_id or "").strip(),
             "description": (a.description or "").strip(),
+            "ctx": ctx_by_model.get((a.target_model_id or "").strip()),
         }
         for a in list_aliases(db, enabled_only=True)
     ]

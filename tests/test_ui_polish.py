@@ -1,0 +1,104 @@
+"""UI polish round (post-0.5.3 live feedback):
+
+1. /me month panel: per-key table shares the 5-column grid with the top-models
+   table (Tokens column) so stacked columns line up; Wh gets thousands separators.
+2. Static assets are version-queried (?v=app_version) so a release swaps
+   browser-cached JS/CSS instead of leaving stale handlers behind.
+3. /help shows the per-request context budget next to recommended ids and
+   aliases so clients configure their context window correctly.
+"""
+
+from __future__ import annotations
+
+from tests.test_usage_api import _admin
+
+
+def _seed_usage(db, key, *, ok=3, tokens_in=100, tokens_out=50, wh=8782.18):
+    from app.data.models import UsageDaily, utcnow
+
+    db.add(UsageDaily(
+        day=utcnow().date(), api_key_id=key.id, key_label=key.label,
+        service="chat", model="m-polish", ok_count=ok,
+        tokens_in=tokens_in, tokens_out=tokens_out,
+        watt_hours=wh, cost_eur=0.49,
+    ))
+    db.commit()
+
+
+def test_month_by_key_includes_tokens(admin_client):
+    from app.data import db as dbmod
+    from app.data.models import ApiKey
+    from app.stats import month_summary
+
+    with dbmod.SessionLocal() as db:
+        key = (
+            db.query(ApiKey)
+            .filter(ApiKey.owner_user_id == _admin(db).id)
+            .order_by(ApiKey.id)
+            .first()
+        )
+        _seed_usage(db, key)
+        key_id = key.id
+
+    with dbmod.SessionLocal() as db:
+        summary = month_summary(db, key_ids=[key_id])
+
+    row = summary["by_key"][0]
+    assert row["tokens"] == 150  # in + out, same sum as top_models uses
+    assert row["requests"] == 3
+
+
+def test_me_panel_shared_grid_and_wh_separators(admin_client):
+    from app.data import db as dbmod
+    from app.data.models import ApiKey
+
+    with dbmod.SessionLocal() as db:
+        _seed_usage(
+            db,
+            db.query(ApiKey)
+            .filter(ApiKey.owner_user_id == _admin(db).id)
+            .order_by(ApiKey.id)
+            .first(),
+        )
+
+    resp = admin_client.get("/me")
+    assert resp.status_code == 200
+    # Thousands separator in the Wh column / KPI (was 8782.18, now 8,782.18)
+    assert "8,782.18" in resp.text
+    # Per-key table now carries Tokens → same column grid as top models
+    per_key = resp.text[resp.text.index("Per key ·"):]
+    assert ">Tokens</th>" in per_key
+    assert "150" in per_key
+
+
+def test_help_shows_context_lengths(admin_client):
+    from app.data import db as dbmod
+    from app.data.models import CatalogModel, ModelAlias
+    from app.web.accounts import get_auth_settings
+
+    with dbmod.SessionLocal() as db:
+        auth = get_auth_settings(db)
+        auth.auto_model_default = "m-help"
+        db.add(CatalogModel(source_name="chat", kind="chat", model_id="m-help",
+                            enabled=True, ctx_size=4096))
+        db.add(ModelAlias(alias_id="chat", target_model_id="m-help",
+                          enabled=True, kind="chat"))
+        db.commit()
+
+    resp = admin_client.get("/help")
+    assert resp.status_code == 200
+    # Recommended line and alias line both carry the per-request budget
+    assert resp.text.count("4,096 tok ctx") == 2
+    assert "context window to no more than this" in resp.text
+
+
+def test_static_assets_carry_version_query(admin_client):
+    resp = admin_client.get("/keys")
+    assert resp.status_code == 200
+    assert "keys_edit.js?v=" in resp.text
+    assert "style.css?v=" in resp.text
+    # Unauthenticated page uses base.html too → same busting there
+    admin_client.post("/logout")
+    resp = admin_client.get("/login")
+    assert resp.status_code == 200
+    assert "theme.js?v=" in resp.text

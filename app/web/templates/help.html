@@ -20,9 +20,10 @@
   {% if auto_rows %}
   <ul class="plain-list">
     {% for row in auto_rows %}
-    <li><span class="mono">{{ row.id }}</span> — {{ row.label }}{% if row.target %} <span class="muted">(→ {{ row.target }})</span>{% endif %}</li>
+    <li><span class="mono">{{ row.id }}</span> — {{ row.label }}{% if row.target %} <span class="muted">(→ {{ row.target }}{% if row.ctx is not none %} · {{ "{:,}".format(row.ctx) }} tok ctx{% endif %})</span>{% endif %}</li>
     {% endfor %}
   </ul>
+  <p class="muted text-sm">The context shown is the per-request budget the gateway allows for that model — set your client's context window to no more than this.</p>
   {% else %}
   <p class="muted">Ask your admin to set <span class="mono">auto</span> under Settings → Routing.</p>
   {% endif %}
@@ -39,7 +40,7 @@
   <h2>Aliases</h2>
   <ul class="plain-list">
     {% for a in aliases %}
-    <li><span class="mono">{{ a.id }}</span>{% if a.description %} — {{ a.description }}{% elif a.target %} → {{ a.target }}{% endif %}</li>
+    <li><span class="mono">{{ a.id }}</span>{% if a.description %} — {{ a.description }}{% elif a.target %} → {{ a.target }}{% if a.ctx is not none %} · {{ "{:,}".format(a.ctx) }} tok ctx{% endif %}{% endif %}</li>
     {% endfor %}
   </ul>
 </section>

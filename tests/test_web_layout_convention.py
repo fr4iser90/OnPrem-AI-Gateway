@@ -336,7 +336,8 @@ def test_a11y_shell_contracts():
     assert "aria-current=\"page\"" in base
     assert "data-nav-toggle" in base
     assert "data-nav-backdrop" in base
-    assert 'src="/static/nav.js"' in base
+    # Prefix check: assets carry ?v={{ app_version }} for cache-busting.
+    assert 'src="/static/nav.js' in base
     css = STYLE.read_text(encoding="utf-8")
     assert ".skip-link" in css
     assert ".layout.nav-open .sidebar" in css

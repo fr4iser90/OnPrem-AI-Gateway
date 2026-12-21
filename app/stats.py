@@ -359,11 +359,13 @@ def month_summary(
                 "api_key_id": r.api_key_id,
                 "key_label": (r.key_label or "").strip() or "(no key)",
                 "requests": 0,
+                "tokens": 0,
                 "watt_hours": 0.0,
                 "cost": 0.0,
             },
         )
         kb["requests"] += r.ok_count
+        kb["tokens"] += (r.tokens_in or 0) + (r.tokens_out or 0)
         kb["watt_hours"] += float(r.watt_hours or 0)
         kb["cost"] += float(r.cost_eur or 0)
 

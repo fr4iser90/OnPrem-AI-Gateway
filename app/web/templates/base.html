@@ -18,7 +18,7 @@
   </script>
   <title>{% block title %}OnPrem AI Gateway{% endblock %}</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v={{ app_version }}">
 </head>
 <body{% if user is defined and user %} data-tz="{{ display_tz|default('UTC') }}"{% endif %}>
 {% if user is defined and user %}
@@ -112,11 +112,11 @@
     </main>
   </div>
 </div>
-<script src="/static/theme.js"></script>
-<script src="/static/nav.js"></script>
-<script src="/static/picker.js"></script>
-<script src="/static/ui.js"></script>
-<script src="/static/charttip.js"></script>
+<script src="/static/theme.js?v={{ app_version }}"></script>
+<script src="/static/nav.js?v={{ app_version }}"></script>
+<script src="/static/picker.js?v={{ app_version }}"></script>
+<script src="/static/ui.js?v={{ app_version }}"></script>
+<script src="/static/charttip.js?v={{ app_version }}"></script>
 <script>
 (function () {
   var tz;
@@ -143,7 +143,7 @@
 {% else %}
 {% block body %}{% endblock %}
 {% include "_legal_links.html" %}
-<script src="/static/theme.js"></script>
+<script src="/static/theme.js?v={{ app_version }}"></script>
 {% endif %}
 </body>
 </html>

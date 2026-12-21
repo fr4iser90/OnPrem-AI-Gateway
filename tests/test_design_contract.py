@@ -202,10 +202,11 @@ def test_base_shell_is_pulse():
         "Shell chrome still says LocalAI — wordmark must be OnPrem AI Gateway "
         "(sidebar, topbar). Product name in emails is a separate surface."
     )
-    assert 'src="/static/theme.js"' in base
+    # Prefix check: assets carry ?v={{ app_version }} for cache-busting.
+    assert 'src="/static/theme.js' in base
     # Auth pages (else branch) must get theme.js too — login toggle + stored theme.
     else_at = base.index("{% else %}")
-    assert 'src="/static/theme.js"' in base[else_at:], (
+    assert 'src="/static/theme.js' in base[else_at:], (
         "Auth/error pages (login, register, forgot, reset, logged-out 403) "
         "did not load theme.js — they would keep OS theme but the toggle would be dead."
     )
