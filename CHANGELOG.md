@@ -5,6 +5,13 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Traefik: named-source paths (`/s/{name}/…`) now reach nginx** — the API router only matched `PathPrefix(/v1)`, so everything else fell through to the Host catch-all → straight to onprem-auth → FastAPI 404 (the app has no `/s` routes; named-source metering lives in nginx.conf). Router rule is now `(PathPrefix(/v1) || PathPrefix(/s))`; affects all kinds, found by the image-service live test
+- **`GET /v1/usage` returned nginx 500** — no location existed for the self-service usage API, so the `/v1/` catch-all kind-mangled it to "chat" and proxied it to the chat backend. Added a direct location to the app route (which does its own key auth, like `/v1/models`)
+
 ## [0.5.5] — 2026-12-22
 
 ### Added
