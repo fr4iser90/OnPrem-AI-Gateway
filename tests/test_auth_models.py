@@ -9,7 +9,9 @@ from app.config import MODEL_CHECK_KINDS, MODEL_REQUIRED_KINDS
 
 
 def test_model_check_kinds_include_stt_tts():
-    assert MODEL_CHECK_KINDS == frozenset({"chat", "embed", "extractor", "stt", "tts"})
+    assert MODEL_CHECK_KINDS == frozenset(
+        {"chat", "embed", "extractor", "stt", "tts", "image"}
+    )
     assert MODEL_REQUIRED_KINDS == frozenset({"chat", "embed", "extractor"})
 
 

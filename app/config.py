@@ -12,7 +12,7 @@ from .data.dialects import (  # noqa: F401 — re-export
 
 
 # Functional kinds (path families). Source *names* are free-form slugs in the DB.
-KINDS = ("chat", "embed", "extractor", "stt", "tts")
+KINDS = ("chat", "embed", "extractor", "stt", "tts", "image")
 MODEL_CHECK_KINDS = frozenset(KINDS)
 MODEL_REQUIRED_KINDS = frozenset({"chat", "embed", "extractor"})
 MODEL_ROUTE_KINDS = frozenset(KINDS)
@@ -25,6 +25,7 @@ KIND_PATH_HINTS = {
     "extractor": "/v1/extract",
     "stt": "/v1/audio/transcriptions",
     "tts": "/v1/audio/speech",
+    "image": "/v1/images/generations",
 }
 
 
@@ -54,6 +55,7 @@ class Settings(BaseSettings):
     extractor_source: str = ""
     stt_source: str = ""
     tts_source: str = ""
+    image_source: str = ""
     chat_backend: str = ""
     chat2_backend: str = ""
     llm_backend: str = ""
@@ -62,6 +64,7 @@ class Settings(BaseSettings):
     extractor_backend: str = ""
     stt_backend: str = ""
     tts_backend: str = ""
+    image_backend: str = ""
 
     temp_max_c: str = "30"
     temp_guard_disabled: bool = False
@@ -111,6 +114,8 @@ def kind_from_upstream_path(upstream: str) -> str | None:
         return "stt"
     if p.startswith("/v1/audio/speech"):
         return "tts"
+    if p.startswith("/v1/images/generations"):
+        return "image"
     if p.startswith("/v1/messages"):
         return "chat"
     if (

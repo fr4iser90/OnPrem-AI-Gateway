@@ -554,6 +554,10 @@ def _fetch_piper_voices(base: str) -> tuple[list[DiscoveredModel], bool]:
 def discover_models_for_source(address: str, kind: str) -> SourceDiscovery:
     if not address:
         return SourceDiscovery([], ok=False)
+    if kind == "image":
+        # ComfyUI-style image backends expose no /v1/models; sync seeds a
+        # placeholder named after the source instead.
+        return SourceDiscovery([], ok=True)
     base = f"http://{address}"
     models, ok = _fetch_openai_models(base)
     if ok:
@@ -691,15 +695,16 @@ def sync_catalog_from_sources(db: Session) -> dict[str, int]:
             continue  # parked box — keep its catalog rows, skip the sync
         if not (src.address or "").strip():
             continue
-        if src.kind not in ("chat", "embed", "extractor", "stt", "tts"):
+        if src.kind not in ("chat", "embed", "extractor", "stt", "tts", "image"):
             continue
         try:
             discovery = discover_models_for_source(src.address.strip(), src.kind)
         except Exception:
             discovery = SourceDiscovery([], ok=False)
         discovered = list(discovery.models)
-        if not discovered and src.kind in ("stt", "tts"):
-            # Placeholder so the source appears in catalog (whisper: no model list)
+        if not discovered and src.kind in ("stt", "tts", "image"):
+            # Placeholder so the source appears in catalog (whisper/comfyui:
+            # no model list)
             discovered = [DiscoveredModel(model_id=src.name)]
         discovered_ids = {d.model_id for d in discovered}
         for disc in discovered:
@@ -721,6 +726,14 @@ def sync_catalog_from_sources(db: Session) -> dict[str, int]:
                 ):
                     row.short_note = (
                         "whisper.cpp loads one model at server start; no /v1/models list"
+                    )
+                if (
+                    src.kind == "image"
+                    and disc.model_id == src.name
+                    and not (row.short_note or "").strip()
+                ):
+                    row.short_note = (
+                        "ComfyUI serves one workflow model; no /v1/models list"
                     )
                 apply_discovered_fields(row, disc, now=now)
                 apply_inferred_tags(row, only_if_empty=True)

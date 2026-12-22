@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Image generation service** (kind `image`): `POST /v1/images/generations` — OpenAI-shaped, answers with `b64_json` — translates to a ComfyUI workflow backend (Qwen-Image-2.1-Turbo graph ships as `app/workflows/qwen_image_turbo.json`; slots: prompt, negative_prompt, size, seed). Works top-level (model routes to the image source) and named (`/s/{name}/v1/images/generations`). Sources without a model list (ComfyUI) get a catalog placeholder named after the source; health probes `/system_stats`. Metering reuses the deferred pattern: real duration + TDP-based Wh estimate (cost badge stays "estimated" without a sidecar), concurrency held for the whole generation, upstream errors map to 502, deadlocks/timeouts to 504
+
 ### Fixed
 
 - **Month tables share one fixed column grid**: both stacked tables (top models / per key) use `table-layout: fixed` with a 40 % name column, so their columns line up exactly instead of drifting with content width (follow-up to 0.5.4)

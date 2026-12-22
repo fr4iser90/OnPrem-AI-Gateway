@@ -11,7 +11,7 @@ from app.config import (
 
 
 def test_kinds_are_functional():
-    assert KINDS == ("chat", "embed", "extractor", "stt", "tts")
+    assert KINDS == ("chat", "embed", "extractor", "stt", "tts", "image")
 
 
 def test_source_name_slug():
@@ -36,6 +36,7 @@ def test_source_name_slug():
         ("/v1/audio/transcriptions", "stt"),
         ("/v1/audio/translations", "stt"),
         ("/v1/audio/speech", "tts"),
+        ("/v1/images/generations", "image"),
         ("/unknown", None),
         ("/", None),
     ],

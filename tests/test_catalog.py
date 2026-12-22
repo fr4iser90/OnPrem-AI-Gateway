@@ -86,7 +86,9 @@ def test_models_list_kinds_parse():
 
     assert models_list_kinds(None) == frozenset({"chat", "embed", "extractor"})
     assert models_list_kinds("") == frozenset({"chat", "embed", "extractor"})
-    assert models_list_kinds("all") == frozenset({"chat", "embed", "extractor", "stt", "tts"})
+    assert models_list_kinds("all") == frozenset(
+        {"chat", "embed", "extractor", "stt", "tts", "image"}
+    )
     assert models_list_kinds("stt,tts") == frozenset({"stt", "tts"})
     assert models_list_kinds("chat,stt,nope") == frozenset({"chat", "stt"})
 

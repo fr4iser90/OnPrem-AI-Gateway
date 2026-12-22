@@ -17,6 +17,7 @@ from .web.session import Forbidden, RedirectToLogin, SetupWizardRequired, curren
 from .web.accounts import get_auth_settings, router as accounts_router
 from .web.routes import router as web_router
 from .web.ops import router as ops_router
+from .image_route import router as image_router
 from .auto_route import auto_alias_list_entries
 from .model_aliases import alias_list_entries, apply_client_model_rewrites
 from .auth.check import authorize, extract_model, extract_request_model
@@ -1974,6 +1975,7 @@ def create_app() -> FastAPI:
     app.include_router(web_router)
     app.include_router(ops_router)
     app.include_router(accounts_router)
+    app.include_router(image_router)
     return app
 
 

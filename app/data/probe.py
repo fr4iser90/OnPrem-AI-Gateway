@@ -174,6 +174,8 @@ def fingerprint_engine(
         return "whisper.cpp?"
     if kind == "tts":
         return "piper" if "piper" in hints else "piper?"
+    if kind == "image":
+        return "comfyui" if "/system_stats" in paths else "image?"
     if "/v1/models" in paths or "/v1/embeddings" in paths:
         return "openai-api"
     return ""
@@ -208,6 +210,9 @@ def probe_source(src: BackendSource) -> ServiceStatus:
             if kind == "embed":
                 # TEI: probe /info first (strong fingerprint); then /health
                 health_paths = ["/info", "/health", "/v1/health"]
+            if kind == "image":
+                # ComfyUI: /system_stats is the only cheap 200 endpoint
+                health_paths = ["/system_stats"]
 
             try:
                 for path in health_paths:
