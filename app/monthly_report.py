@@ -21,7 +21,13 @@ from typing import Callable
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
-from .cost import STATUS_ESTIMATED, STATUS_METERED, STATUS_UNAVAILABLE, price_snapshot
+from .cost import (
+    STATUS_ESTIMATED,
+    STATUS_METERED,
+    STATUS_UNAVAILABLE,
+    format_energy,
+    price_snapshot,
+)
 from .data.models import ApiKey, UsageDaily, UsageEvent, WebUser, utcnow
 from .mailer import MailError, get_smtp, send_mail, smtp_ready
 
@@ -88,6 +94,7 @@ def build_report(db: Session, *, start_day: date, end_day: date, label: str) -> 
                 "key_label": (r.key_label or "").strip() or "(no key)",
                 "ok": 0,
                 "denies": 0,
+                "rate_limited": 0,
                 "tokens_in": 0,
                 "tokens_out": 0,
                 "watt_hours": 0.0,
@@ -96,7 +103,8 @@ def build_report(db: Session, *, start_day: date, end_day: date, label: str) -> 
             },
         )
         b["ok"] += int(r.ok_count or 0)
-        b["denies"] += int(r.deny_count or 0) + int(r.rate_limit_count or 0)
+        b["denies"] += int(r.deny_count or 0)
+        b["rate_limited"] += int(r.rate_limit_count or 0)
         b["tokens_in"] += int(r.tokens_in or 0)
         b["tokens_out"] += int(r.tokens_out or 0)
         b["watt_hours"] += float(r.watt_hours or 0.0)
@@ -108,7 +116,12 @@ def build_report(db: Session, *, start_day: date, end_day: date, label: str) -> 
     owners = _owner_names(db, [k for k in per_key if k is not None])
     out_rows: list[dict] = []
     for kid, b in per_key.items():
-        if b["ok"] <= 0 and b["denies"] <= 0 and b["watt_hours"] <= 0:
+        if (
+            b["ok"] <= 0
+            and b["denies"] <= 0
+            and b["rate_limited"] <= 0
+            and b["watt_hours"] <= 0
+        ):
             continue
         out_rows.append(
             {
@@ -116,6 +129,7 @@ def build_report(db: Session, *, start_day: date, end_day: date, label: str) -> 
                 "key_label": b["key_label"],
                 "ok": b["ok"],
                 "denies": b["denies"],
+                "rate_limited": b["rate_limited"],
                 "tokens_in": b["tokens_in"],
                 "tokens_out": b["tokens_out"],
                 "watt_hours": round(b["watt_hours"], 4),
@@ -130,6 +144,7 @@ def build_report(db: Session, *, start_day: date, end_day: date, label: str) -> 
     totals = {
         "ok": sum(r["ok"] for r in out_rows),
         "denies": sum(r["denies"] for r in out_rows),
+        "rate_limited": sum(r["rate_limited"] for r in out_rows),
         "tokens_in": sum(r["tokens_in"] for r in out_rows),
         "tokens_out": sum(r["tokens_out"] for r in out_rows),
         "watt_hours": round(sum(r["watt_hours"] for r in out_rows), 4),
@@ -184,15 +199,19 @@ def render_report_text(report: dict) -> str:
         models = ", ".join(f"{m} ({n})" for m, n in r["top_models"]) or "—"
         lines += [
             f"{r['owner_name']} · {r['key_label']}",
-            f"  requests:   {r['ok']} ok / {r['denies']} denied+rate-limited",
+            f"  requests:   {r['ok']} ok / {r['denies']} denied / "
+            f"{r['rate_limited']} rate-limited",
             f"  tokens:     {r['tokens_in']:,} in / {r['tokens_out']:,} out",
-            f"  energy:     {r['watt_hours']:.3f} Wh   cost: {cur}{r['cost']:.4f}",
+            f"  energy:     {format_energy(r['watt_hours'])}   "
+            f"cost: {cur}{r['cost']:.4f}",
             f"  top models: {models}",
             "",
         ]
     lines += [
-        f"Totals: {t['ok']} ok requests · {t['denies']} denied+rate-limited · "
-        f"{t['tokens_in']:,} / {t['tokens_out']:,} tokens · {t['watt_hours']:.3f} Wh · "
+        f"Totals: {t['ok']} ok requests · {t['denies']} denied / "
+        f"{t['rate_limited']} rate-limited · "
+        f"{t['tokens_in']:,} / {t['tokens_out']:,} tokens · "
+        f"{format_energy(t['watt_hours'])} · "
         f"{cur}{t['cost']:.4f}",
         f"Metering mix: {report['metering'].get(STATUS_METERED, 0)} metered / "
         f"{report['metering'].get(STATUS_ESTIMATED, 0)} estimated / "

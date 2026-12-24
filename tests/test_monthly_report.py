@@ -36,12 +36,14 @@ def _seed_key_and_rows():
         db.add(key)
         db.flush()
         rows = [
-            (date(2026, 11, 2), "m-a", 5, 10, 0.5, 0.010),
-            (date(2026, 11, 3), "m-a", 3, 6, 0.1, 0.002),
-            (date(2026, 11, 3), "m-b", 2, 4, 0.2, 0.004),
-            (date(2026, 12, 5), "m-a", 7, 14, 0.7, 0.020),
+            # (day, model, ok, deny, rate_limit, tokens_in, wh, cost)
+            (date(2026, 11, 2), "m-a", 5, 0, 0, 10, 0.5, 0.010),
+            (date(2026, 11, 3), "m-a", 3, 0, 0, 6, 0.1, 0.002),
+            (date(2026, 11, 3), "m-b", 2, 0, 0, 4, 0.2, 0.004),
+            (date(2026, 11, 4), "m-a", 0, 2, 3, 0, 0.0, 0.0),
+            (date(2026, 12, 5), "m-a", 7, 0, 0, 14, 0.7, 0.020),
         ]
-        for day, model, ok, tin, wh, cost in rows:
+        for day, model, ok, deny, rate, tin, wh, cost in rows:
             db.add(
                 UsageDaily(
                     day=day,
@@ -52,6 +54,8 @@ def _seed_key_and_rows():
                     service="chat",
                     model=model,
                     ok_count=ok,
+                    deny_count=deny,
+                    rate_limit_count=rate,
                     tokens_in=tin,
                     tokens_out=ok * 2,
                     watt_hours=wh,
@@ -95,7 +99,8 @@ def test_build_report_aggregates_and_top_models(admin_client):
     assert len(rep["rows"]) == 1
     row = rep["rows"][0]
     assert row["ok"] == 10
-    assert row["denies"] == 0
+    assert row["denies"] == 2
+    assert row["rate_limited"] == 3
     assert row["tokens_in"] == 20
     assert row["tokens_out"] == 20
     assert row["watt_hours"] == pytest.approx(0.8, abs=1e-6)
@@ -103,6 +108,8 @@ def test_build_report_aggregates_and_top_models(admin_client):
     assert [m for m, _n in row["top_models"]] == ["m-a", "m-b"]
     assert row["owner_name"] == BOOTSTRAP_USER
     assert rep["totals"]["ok"] == 10
+    assert rep["totals"]["denies"] == 2
+    assert rep["totals"]["rate_limited"] == 3
     # December row must stay outside the November window.
     assert rep["totals"]["cost"] < 0.02
 
@@ -122,6 +129,20 @@ def test_render_report_text_covers_rows_totals_mix(admin_client):
     assert "Totals:" in text
     assert "Metering mix:" in text
     assert "m-a (8)" in text
+    # denied and rate-limited are reported separately, per key and in totals
+    assert "10 ok / 2 denied / 3 rate-limited" in text
+    assert "2 denied / 3 rate-limited" in text
+    # sub-kWh energy stays in Wh
+    assert "0.8 Wh" in text
+
+
+def test_format_energy_switches_at_kwh():
+    from app.cost import format_energy
+
+    assert format_energy(999.9) == "999.9 Wh"
+    assert format_energy(1000) == "1.000 kWh"
+    assert format_energy(11707.585) == "11.708 kWh"
+    assert format_energy(None) == "—"
 
 
 # --- scheduled gate + dedupe ---

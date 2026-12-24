@@ -90,6 +90,18 @@ def format_cost(
     return f"≈ {text}" if status == STATUS_ESTIMATED else text
 
 
+def format_energy(watt_hours: float | None) -> str:
+    """Human energy units: Wh below 1 kWh, kWh at/above (9 347 Wh → 9.347 kWh).
+
+    Display-only — stored values stay in Wh. None renders as an em dash.
+    """
+    if watt_hours is None:
+        return "—"
+    if abs(watt_hours) >= 1000:
+        return f"{watt_hours / 1000:.3f} kWh"
+    return f"{watt_hours:.1f} Wh"
+
+
 def price_snapshot(auth) -> tuple[float, str, int]:
     """(price_per_kwh, currency, pricing_version) with sane fallbacks.
 

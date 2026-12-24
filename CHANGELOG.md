@@ -5,6 +5,13 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Monthly report: denied and rate-limited are now separate numbers** (per key and in totals) instead of one combined "denied+rate-limited" count — denied means access configuration (e.g. service not granted), rate-limited means load (429); the two call for different actions
+- **Monthly report energy switches units automatically**: watt-hours below 1 kWh render as Wh (`934.7 Wh`), at/above as kWh (`9.347 kWh`), via a shared display helper (`app/cost.py: format_energy`); stored values stay in Wh
+
 ## [0.5.8] — 2026-12-24
 
 ### Added
