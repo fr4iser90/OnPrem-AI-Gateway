@@ -10,6 +10,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY VERSION ./VERSION
+COPY CHANGELOG.md ./CHANGELOG.md
 COPY app ./app
 COPY scripts/docker-entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh \

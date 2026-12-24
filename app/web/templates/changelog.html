@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}What's new · OnPrem AI Gateway{% endblock %}
+{% block content %}
+<header class="page-head page-head--compact">
+  <div>
+    <h1>What's new</h1>
+    <p class="page-meta">Release history of OnPrem AI Gateway</p>
+  </div>
+</header>
+<div class="panel">
+  <div class="legal-doc">{{ body_html|safe }}</div>
+</div>
+{% endblock %}
+{% block body %}
+<div class="legal-wrap">
+  <h1>What's new</h1>
+  <div class="legal-topnav">
+    <p class="legal-auth"><a href="/login">Back to login</a></p>
+  </div>
+  <div class="panel">
+    <div class="legal-doc">{{ body_html|safe }}</div>
+  </div>
+</div>
+{% endblock %}

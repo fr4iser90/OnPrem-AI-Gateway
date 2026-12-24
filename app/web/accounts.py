@@ -206,6 +206,32 @@ def legal_cookies(request: Request, db: Annotated[Session, Depends(get_db)]):
     return _legal_template(request, db, "legal_cookies.html")
 
 
+@router.get("/changelog", response_class=HTMLResponse)
+def changelog_page(request: Request, db: Annotated[Session, Depends(get_db)]):
+    from pathlib import Path
+
+    from ..changelog_render import render_changelog_html
+
+    md_path = Path(__file__).resolve().parents[2] / "CHANGELOG.md"
+    try:
+        md = md_path.read_text(encoding="utf-8")
+    except OSError:
+        md = ""
+    return templates.TemplateResponse(
+        request,
+        "changelog.html",
+        {
+            "user": current_user(request, db),
+            "nav": "changelog",
+            "body_html": (
+                render_changelog_html(md)
+                if md.strip()
+                else "<p>Changelog not available.</p>"
+            ),
+        },
+    )
+
+
 def active_key_count(db: Session, owner_user_id: int) -> int:
     from ..data.models import ApiKey
 

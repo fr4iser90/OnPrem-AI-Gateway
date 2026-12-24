@@ -48,11 +48,17 @@
       var match = !pw2 || ((pw2.value || "") === v && v.length > 0);
       setRow("match", match);
 
-      var required =
+      var valid =
         c.length && c.letter && c.digit && (!pw2 || match);
       if (submit) {
-        if (submit.tagName === "INPUT") submit.disabled = !required;
-        else submit.disabled = !required;
+        // Password is optional on the profile page: keep the form
+        // submittable until the user actually starts typing a password,
+        // then gate on validity (and always when the field is required).
+        var required = pw.required || (pw2 && pw2.required);
+        var touched =
+          (pw.value || "").length > 0 ||
+          (pw2 && (pw2.value || "").length > 0);
+        submit.disabled = (required || touched) ? !valid : false;
       }
 
       var meter = q("[data-pw-meter]", box);

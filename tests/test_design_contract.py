@@ -70,6 +70,7 @@ PAGE_KIND: dict[str, str] = {
     "legal_imprint.html": "legal",
     "legal_privacy.html": "legal",
     "legal_cookies.html": "legal",
+    "changelog.html": "legal",  # public What's-new page (repo CHANGELOG.md)
     # Task
     "account.html": "task",
     "privacy.html": "task",

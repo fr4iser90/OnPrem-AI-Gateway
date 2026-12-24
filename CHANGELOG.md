@@ -5,6 +5,18 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Public "What's new" page** (`/changelog`): renders the repo CHANGELOG.md for end users — linked from the login-page footer and the post-login sidebar, next to Imprint/Privacy/Cookies. The markdown is converted with a dependency-free, escape-first renderer (headings, lists, bold, safe links only)
+- **Privacy disclosure for the monthly usage report**: when the opt-in flag is on, both the in-app Data & Privacy page and the public legal privacy policy (DE/EN) state that platform admins receive a monthly summary e-mail with per-key usage and cost aggregates
+
+### Fixed
+
+- **Profile form could not be submitted for email-only changes**: the password-strength script disabled the Save button whenever the (optional) new password was empty — clicking "Save changes" did nothing, silently. The button now stays enabled until a password is actually being typed, and only then validates (and always validates when the field is required, e.g. forced password change)
+- **Monthly report "no admin email" message** now points to the Account page where the e-mail is set
+
 ## [0.5.7] — 2026-12-24
 
 ### Added
