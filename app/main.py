@@ -248,9 +248,11 @@ def create_app() -> FastAPI:
         print(f"  example:    http://{ph}/v1/chat/completions  (+ X-Api-Key)", flush=True)
         from .catalog_auto_sync import start_catalog_auto_sync
         from .data.fleet_status import start_fleet_status_worker
+        from .monthly_report import start_monthly_report_worker
 
         start_catalog_auto_sync()
         start_fleet_status_worker()
+        start_monthly_report_worker()
 
     static_dir = Path(__file__).parent / "web" / "static"
     static_dir.mkdir(parents=True, exist_ok=True)

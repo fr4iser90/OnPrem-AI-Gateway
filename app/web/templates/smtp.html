@@ -18,6 +18,7 @@
       <label><input type="checkbox" name="enabled" {% if cfg and cfg.enabled %}checked{% endif %}> Enable SMTP</label>
       <label><input type="checkbox" name="use_tls" {% if not cfg or cfg.use_tls %}checked{% endif %}> STARTTLS</label>
       <label><input type="checkbox" name="use_ssl" {% if cfg and cfg.use_ssl %}checked{% endif %}> SSL (e.g. port 465)</label>
+      <label><input type="checkbox" name="monthly_usage_report" {% if auth and auth.monthly_usage_report %}checked{% endif %}> Send monthly usage report to platform admins</label>
     </div>
     <div class="row">
       <div class="field">
@@ -57,6 +58,25 @@
     <input class="primary" type="submit" value="Save SMTP">
   </form>
   <p class="muted text-sm mt-half">SMTP password is stored encrypted at rest (Fernet, keyed from SESSION_SECRET). Re-enter password after changing SESSION_SECRET.</p>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <div class="panel-head-text"><h2>Monthly usage report</h2></div>
+  </div>
+  <p class="muted text-sm">
+    Opt-in: on the 1st of each month around 06:00 UTC, a plain-text report
+    (per key: ok/denied requests, tokens, watt-hours, frozen cost snapshots,
+    top models + totals and metering mix) goes to every platform admin with an
+    email address. The scheduled send covers the previous calendar month; the
+    button below sends the current month so far on demand.
+  </p>
+  <form method="post" action="/smtp/monthly-report/send">
+    <div class="field field--btn">
+      <label class="sr-only" for="monthly-report-submit">Send report now</label>
+      <button id="monthly-report-submit" type="submit">Send report now (this month so far)</button>
+    </div>
+  </form>
 </div>
 
 <div class="panel">

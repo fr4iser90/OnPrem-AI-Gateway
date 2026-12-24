@@ -5,6 +5,12 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Opt-in monthly usage report e-mail**: a plain-text report (per key: ok/denied+rate-limited requests, tokens, watt-hours, frozen cost snapshots, top models — plus totals and the metered/estimated/unavailable mix) is sent to every platform admin with an email address. Scheduled for the 1st of each month around 06:00 UTC covering the previous calendar month, deduped via a YYYYMM marker so restarts never double-mail; the /smtp page gains an opt-in checkbox and a "Send report now" button (current month, month-to-date, never consumes the scheduled marker). Built on the existing UsageDaily pre-aggregates and SMTP config — no new schema beyond two AuthSettings columns
+
 ## [0.5.6] — 2026-12-22
 
 ### Fixed

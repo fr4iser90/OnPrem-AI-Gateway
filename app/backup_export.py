@@ -36,6 +36,7 @@ _AUTH_EXPORT_FIELDS = (
     "teams_enabled",
     "anonymize_client_ip",
     "retention_days",
+    "monthly_usage_report",
     "auto_vl_routing",
     "auto_model_default",
     "auto_model_quality",

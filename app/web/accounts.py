@@ -157,6 +157,8 @@ def get_auth_settings(db: Session) -> AuthSettings:
             teams_enabled=False,
             anonymize_client_ip=True,
             retention_days=30,
+            monthly_usage_report=False,
+            monthly_report_last_sent=0,
             auto_vl_routing=False,
             auto_model_default="",
             auto_model_quality="",
@@ -935,6 +937,7 @@ def smtp_page(
         {
             "user": user,
             "cfg": cfg,
+            "auth": get_auth_settings(db),
             "nav": "smtp",
             "is_admin": True,
             "flash_ok": flash,
@@ -969,7 +972,15 @@ async def smtp_save(
     elif cfg.password and not cfg.password.startswith("enc:"):
         # migrate legacy plaintext on save
         cfg.password = encrypt_secret(cfg.password, get_settings().session_secret)
-    write_audit(db, actor=user, action="smtp.update", entity_type="smtp_config", detail=cfg.host)
+    auth = get_auth_settings(db)
+    auth.monthly_usage_report = form.get("monthly_usage_report") == "on"
+    write_audit(
+        db,
+        actor=user,
+        action="smtp.update",
+        entity_type="smtp_config",
+        detail=f"{cfg.host} monthly_report={auth.monthly_usage_report}",
+    )
     db.commit()
     request.session["flash_ok"] = "SMTP settings saved (password stored encrypted)."
     return RedirectResponse("/smtp", status_code=303)
@@ -998,4 +1009,30 @@ def smtp_test(
         request.session["flash_ok"] = f"Test mail sent to {to}."
     except MailError as exc:
         request.session["flash_err"] = f"SMTP test failed: {exc}"
+    return RedirectResponse("/smtp", status_code=303)
+
+
+@router.post("/smtp/monthly-report/send")
+def smtp_monthly_report_send(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[WebUser, Depends(require_platform_admin)],
+):
+    from ..monthly_report import send_monthly_report
+
+    try:
+        n, label = send_monthly_report(db, manual=True)
+    except MailError as exc:
+        request.session["flash_err"] = f"Monthly report failed: {exc}"
+        return RedirectResponse("/smtp", status_code=303)
+    if n:
+        write_audit(db, actor=user, action="smtp.monthly_report", detail=label)
+        db.commit()
+        request.session["flash_ok"] = (
+            f"Monthly report ({label}) sent to {n} platform admin(s)."
+        )
+    else:
+        request.session["flash_err"] = (
+            "No platform admin with an email address found — nothing sent."
+        )
     return RedirectResponse("/smtp", status_code=303)

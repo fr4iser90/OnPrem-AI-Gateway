@@ -516,6 +516,10 @@ class AuthSettings(Base):
     )
     anonymize_client_ip: Mapped[bool] = mapped_column(Boolean, default=True)
     retention_days: Mapped[int] = mapped_column(Integer, default=30)
+    # Opt-in: e-mail the monthly usage/cost report to platform admins
+    # (1st of month, 06:00 UTC). monthly_report_last_sent dedupes (YYYYMM).
+    monthly_usage_report: Mapped[bool] = mapped_column(Boolean, default=False)
+    monthly_report_last_sent: Mapped[int] = mapped_column(Integer, default=0)
     # When on: chat requests with image parts rewrite model → VL sibling (if found).
     auto_vl_routing: Mapped[bool] = mapped_column(Boolean, default=False)
     # OnPrem aliases auto / auto-quality / auto-long. Empty → built-in Halo defaults.
