@@ -1033,6 +1033,7 @@ def smtp_monthly_report_send(
         )
     else:
         request.session["flash_err"] = (
-            "No platform admin with an email address found — nothing sent."
+            "No platform admin with an email address found — nothing sent. "
+            "Set your email under Account (/account), then send again."
         )
     return RedirectResponse("/smtp", status_code=303)
