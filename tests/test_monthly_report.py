@@ -257,3 +257,36 @@ def test_smtp_save_persists_flag(admin_client):
         assert get_auth_settings(db).monthly_usage_report is False
     finally:
         db.close()
+
+
+def _set_flag(value: bool) -> None:
+    db = _db()
+    try:
+        from app.web.accounts import get_auth_settings
+
+        auth = get_auth_settings(db)
+        auth.monthly_usage_report = value
+        db.commit()
+    finally:
+        db.close()
+
+
+def test_privacy_pages_disclose_report_when_on(admin_client):
+    _set_flag(True)
+    body = admin_client.get("/privacy").text
+    assert "Monthly usage report" in body
+    assert "platform admins receive one e-mail per month" in body
+    legal = admin_client.get("/legal/privacy").text
+    assert "Kosten- und Energieüberwachung" in legal
+    assert "cost and energy monitoring" in legal
+    assert "monatlich" in legal.lower() or "monthly" in legal.lower()
+
+
+def test_privacy_pages_hide_report_when_off(admin_client):
+    _set_flag(False)
+    body = admin_client.get("/privacy").text
+    assert "Off — no usage data is sent by e-mail" in body
+    assert "receive one e-mail per month" not in body
+    legal = admin_client.get("/legal/privacy").text
+    assert "Kosten- und Energieüberwachung" not in legal
+    assert "cost and energy monitoring" not in legal

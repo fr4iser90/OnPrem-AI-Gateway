@@ -25,6 +25,7 @@
         <tr><th>Usage retention</th><td>{% if auth.retention_days %}{{ auth.retention_days }} days (then purged){% else %}No automatic purge{% endif %}</td></tr>
         <tr><th>Your visibility</th><td>You only see usage for <strong>your own</strong> API keys{% if teams_enabled %} (or your teams when teams are enabled){% endif %}.</td></tr>
         <tr><th>Admin visibility</th><td>Platform admins can see all usage metadata for ops/debugging — still no prompts/audio.</td></tr>
+        <tr><th>Monthly usage report</th><td>{% if auth.monthly_usage_report %}On — platform admins receive one e-mail per month with per-key usage and cost aggregates (requests, tokens, energy, cost estimates; no prompts or content){% else %}Off — no usage data is sent by e-mail{% endif %}</td></tr>
       </table>
     </div>
 

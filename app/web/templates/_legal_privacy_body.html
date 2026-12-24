@@ -34,6 +34,9 @@
       <h2>Zwecke und Rechtsgrundlagen</h2>
       <p>
         Betrieb von OnPrem AI Gateway, Anmeldung, Zugriffskontrolle und Abrechnung/Quoten.
+        {% if auth is defined and auth and auth.monthly_usage_report %}
+        Zusätzlich: Kosten- und Energieüberwachung des Betriebs (monatlicher Report per E-Mail an die Plattform-Admins).
+        {% endif %}
         Rechtsgrundlagen: Art. 6 Abs. 1 lit. b DSGVO (Nutzungsverhältnis / Vertrag)
         und Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse am sicheren Betrieb).
       </p>
@@ -56,6 +59,12 @@
         Keine Weitergabe an Werbenetzwerke. Schriftarten werden lokal ausgeliefert
         (keine externen Font-Dienste). E-Mails wie Passwort-Reset oder Einladungen
         werden über den Mailserver des Betreibers versendet.
+        {% if auth is defined and auth and auth.monthly_usage_report %}
+        Wenn der monatliche Nutzungsreport aktiviert ist, erhalten die Plattform-Admins
+        des Betriebs einmal im Monat per E-Mail eine Zusammenfassung der Nutzungs- und
+        Kostendaten pro API-Key (Anfragezahlen, Tokens, Energieverbrauch in Wh,
+        Kostenschätzungen) — keine Prompts, Chat-Inhalte oder Audio.
+        {% endif %}
       </p>
 
       <h2>Ihre Rechte</h2>
@@ -93,6 +102,9 @@
       <h2>Purposes and legal bases</h2>
       <p>
         Operating OnPrem AI Gateway, sign-in, access control, and quotas.
+        {% if auth is defined and auth and auth.monthly_usage_report %}
+        Additionally: cost and energy monitoring of the operation (monthly report e-mail to the platform admins).
+        {% endif %}
         Legal bases: GDPR Art. 6(1)(b) (contract / use of the service) and Art. 6(1)(f)
         (legitimate interest in a secure operation).
       </p>
@@ -114,6 +126,12 @@
       <p>
         No ad networks. Fonts are served locally without external font services.
         Mail such as password resets or invites is sent through the operator's mail server.
+        {% if auth is defined and auth and auth.monthly_usage_report %}
+        When the monthly usage report is enabled, the platform admins of this instance
+        receive one summary e-mail per month with usage and cost aggregates per API key
+        (request counts, tokens, energy in Wh, cost estimates) — no prompts, chat content,
+        or audio.
+        {% endif %}
       </p>
 
       <h2>Your rights</h2>
