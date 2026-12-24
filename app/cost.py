@@ -90,16 +90,34 @@ def format_cost(
     return f"≈ {text}" if status == STATUS_ESTIMATED else text
 
 
-def format_energy(watt_hours: float | None) -> str:
-    """Human energy units: Wh below 1 kWh, kWh at/above (9 347 Wh → 9.347 kWh).
+def energy_value(watt_hours: float | None) -> str:
+    """Numeric part of the energy display — unit comes from energy_unit().
 
-    Display-only — stored values stay in Wh. None renders as an em dash.
+    Adaptive decimals like format_money: kWh gets 3 places, Wh 1 place at
+    >= 10 Wh and 2 below (0.25 Wh stays "0.25", not "0.2"). Display-only —
+    stored values stay in Wh. None renders as an em dash.
     """
     if watt_hours is None:
         return "—"
     if abs(watt_hours) >= 1000:
-        return f"{watt_hours / 1000:.3f} kWh"
-    return f"{watt_hours:.1f} Wh"
+        return f"{watt_hours / 1000:.3f}"
+    if abs(watt_hours) >= 10:
+        return f"{watt_hours:.1f}"
+    return f"{watt_hours:.2f}"
+
+
+def energy_unit(watt_hours: float | None) -> str:
+    """Wh below 1 kWh, kWh at/above (9 347 Wh → 9.347 kWh)."""
+    if watt_hours is None:
+        return ""
+    return "kWh" if abs(watt_hours) >= 1000 else "Wh"
+
+
+def format_energy(watt_hours: float | None) -> str:
+    """Human energy units including the unit: `9.347 kWh` / `224.4 Wh`."""
+    if watt_hours is None:
+        return "—"
+    return f"{energy_value(watt_hours)} {energy_unit(watt_hours)}"
 
 
 def price_snapshot(auth) -> tuple[float, str, int]:

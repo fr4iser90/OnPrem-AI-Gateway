@@ -163,7 +163,7 @@
   <div class="panel-head row-between">
     <div class="panel-head-text">
       <h2>Usage by user · {{ usage_range }}d</h2>
-      <p class="panel-sub">Daily rollups · ok requests · <a href="/ops/usage">Full events</a>{% if gpu_power_enabled %} · Wh from metered requests or TDP estimates{% endif %}{% if auth and auth.cost_display_enabled %} · cost equivalents are estimates, not billing{% endif %}</p>
+      <p class="panel-sub">Daily rollups · ok requests · <a href="/ops/usage">Full events</a>{% if gpu_power_enabled %} · energy from metered requests or TDP estimates{% endif %}{% if auth and auth.cost_display_enabled %} · cost equivalents are estimates, not billing{% endif %}</p>
     </div>
     <div class="actions actions-inline">
       <a class="btn-sm {% if usage_range == 7 %}primary{% endif %}" href="/users?usage_range=7">7d</a>
@@ -181,7 +181,7 @@
           <th>User</th>
           <th class="num">Requests · {{ usage_range }}d</th>
           <th class="num">Tokens · {{ usage_range }}d</th>
-          {% if gpu_power_enabled %}<th class="num" title="Approximate GPU energy — metered requests or TDP estimate">Wh · {{ usage_range }}d</th>{% endif %}
+          {% if gpu_power_enabled %}<th class="num" title="Approximate GPU energy — metered requests or TDP estimate">Energy · {{ usage_range }}d</th>{% endif %}
           {% if auth and auth.cost_display_enabled %}<th class="num" title="Sum of per-request cost snapshots (energy × tariff) — estimate, not billing; requests without metering data contribute nothing">Cost · {{ usage_range }}d</th>{% endif %}
           <th>Budget</th>
           <th>Last seen · UTC</th>
@@ -195,7 +195,7 @@
           <td class="num mono">{{ '{:,}'.format(r.ok) }}{% if r.denies %} <span class="muted text-sm">· {{ '{:,}'.format(r.denies) }} deny/429</span>{% endif %}</td>
           <td class="num mono">{% if r.tokens_in or r.tokens_out %}{{ '{:,}'.format(r.tokens_in) }}→{{ '{:,}'.format(r.tokens_out) }}{% else %}—{% endif %}</td>
           {% if gpu_power_enabled %}
-          <td class="num mono">{% if r.watt_hours %}{{ '%.2f'|format(r.watt_hours) }}{% else %}—{% endif %}</td>
+          <td class="num mono">{% if r.watt_hours %}{{ format_energy(r.watt_hours) }}{% else %}—{% endif %}</td>
           {% endif %}
           {% if auth and auth.cost_display_enabled %}
           <td class="num mono">{% if r.cost %}{{ format_money(r.cost, auth.currency) }}{% else %}—{% endif %}</td>
@@ -218,7 +218,7 @@
           <td><span class="muted">Unattributed</span></td>
           <td class="num mono">{{ '{:,}'.format(r.ok) }}{% if r.denies %} <span class="muted text-sm">· {{ '{:,}'.format(r.denies) }} deny/429</span>{% endif %}</td>
           <td class="num mono">{% if r.tokens_in or r.tokens_out %}{{ '{:,}'.format(r.tokens_in) }}→{{ '{:,}'.format(r.tokens_out) }}{% else %}—{% endif %}</td>
-          {% if gpu_power_enabled %}<td class="num mono">{% if r.watt_hours %}{{ '%.2f'|format(r.watt_hours) }}{% else %}—{% endif %}</td>{% endif %}
+          {% if gpu_power_enabled %}<td class="num mono">{% if r.watt_hours %}{{ format_energy(r.watt_hours) }}{% else %}—{% endif %}</td>{% endif %}
           {% if auth and auth.cost_display_enabled %}<td class="num mono">{% if r.cost %}{{ format_money(r.cost, auth.currency) }}{% else %}—{% endif %}</td>{% endif %}
           <td><span class="muted">—</span></td>
           <td class="mono">—</td>

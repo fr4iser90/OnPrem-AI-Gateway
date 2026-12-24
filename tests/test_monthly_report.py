@@ -133,7 +133,7 @@ def test_render_report_text_covers_rows_totals_mix(admin_client):
     assert "10 ok / 2 denied / 3 rate-limited" in text
     assert "2 denied / 3 rate-limited" in text
     # sub-kWh energy stays in Wh
-    assert "0.8 Wh" in text
+    assert "0.80 Wh" in text
 
 
 def test_format_energy_switches_at_kwh():

@@ -48,7 +48,7 @@ def test_month_by_key_includes_tokens(admin_client):
     assert row["requests"] == 3
 
 
-def test_me_panel_shared_grid_and_wh_separators(admin_client):
+def test_me_panel_shared_grid_and_energy_units(admin_client):
     from app.data import db as dbmod
     from app.data.models import ApiKey
 
@@ -63,8 +63,9 @@ def test_me_panel_shared_grid_and_wh_separators(admin_client):
 
     resp = admin_client.get("/me")
     assert resp.status_code == 200
-    # Thousands separator in the Wh column / KPI (was 8782.18, now 8,782.18)
-    assert "8,782.18" in resp.text
+    # 8782.18 Wh ≥ 1 kWh → auto-switched to kWh (8.782), unit in the KPI
+    assert "8.782" in resp.text
+    assert "kWh" in resp.text
     # Per-key table now carries Tokens → same column grid as top models
     per_key = resp.text[resp.text.index("Per key ·"):]
     assert ">Tokens</th>" in per_key

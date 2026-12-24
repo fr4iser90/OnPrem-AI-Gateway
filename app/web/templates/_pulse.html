@@ -22,12 +22,12 @@
     </div>
     {% if gpu_power_enabled is defined and gpu_power_enabled %}
     <div>
-      <div class="pulse-kpi-label">Approx. Wh · 24h</div>
-      <div class="pulse-kpi-value" title="Estimated GPU energy for your keys">{% if watt_hours_day is defined and watt_hours_day %}{{ '%.2f'|format(watt_hours_day) }}{% else %}—{% endif %}</div>
+      <div class="pulse-kpi-label">Approx. energy · 24h</div>
+      <div class="pulse-kpi-value" title="Estimated GPU energy for your keys">{% if watt_hours_day is defined and watt_hours_day %}{{ format_energy(watt_hours_day) }}{% else %}—{% endif %}</div>
     </div>
     <div>
-      <div class="pulse-kpi-label">Approx. Wh · 7d</div>
-      <div class="pulse-kpi-value" title="Estimated GPU energy for your keys">{% if watt_hours_week is defined and watt_hours_week %}{{ '%.2f'|format(watt_hours_week) }}{% else %}—{% endif %}</div>
+      <div class="pulse-kpi-label">Approx. energy · 7d</div>
+      <div class="pulse-kpi-value" title="Estimated GPU energy for your keys">{% if watt_hours_week is defined and watt_hours_week %}{{ format_energy(watt_hours_week) }}{% else %}—{% endif %}</div>
     </div>
     {% endif %}
     {% if auth is defined and auth and auth.cost_display_enabled %}

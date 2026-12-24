@@ -21,10 +21,19 @@ def make_templates() -> Jinja2Templates:
 
     # Cost display helpers (0.4): formulas stay in app/cost.py, templates
     # only format. Registered as globals so every page can call them.
-    from ..cost import format_cost, format_money
+    from ..cost import (
+        energy_unit,
+        energy_value,
+        format_cost,
+        format_energy,
+        format_money,
+    )
 
     templates.env.globals["format_cost"] = format_cost
     templates.env.globals["format_money"] = format_money
+    templates.env.globals["format_energy"] = format_energy
+    templates.env.globals["energy_value"] = energy_value
+    templates.env.globals["energy_unit"] = energy_unit
 
     original = templates.TemplateResponse
 

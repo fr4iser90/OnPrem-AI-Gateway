@@ -118,9 +118,9 @@ def test_usage_panel_per_owner_totals(admin_client):
     # Tokens in→out
     assert "1,000→200" in row_admin
     assert "300→60" in row_user2
-    # Wh (gpu gate on: seeded source has an address) + cost snapshots
-    assert "0.50" in row_admin
-    assert "0.25" in row_user2
+    # Energy (gpu gate on: seeded source has an address) + cost snapshots
+    assert "0.50 Wh" in row_admin
+    assert "0.25 Wh" in row_user2
     assert "€0.05" in row_admin
     assert "€0.02" in row_user2
     # Drill-down link carries owner + range
@@ -236,7 +236,7 @@ def test_wh_column_gated_on_gpu_power(admin_client):
         _seed_panel_usage(db, _admin_key(db))
 
     resp_on = admin_client.get("/users")
-    assert "Wh · 7d" in resp_on.text  # seeded source has an address → probe URL
+    assert "Energy · 7d" in resp_on.text  # seeded source has an address → probe URL
 
     # Kill every sidecar probe URL without tripping the setup gate:
     # has_sources needs one non-empty address, and the probe URL derives its
@@ -251,7 +251,7 @@ def test_wh_column_gated_on_gpu_power(admin_client):
     resp_off = admin_client.get("/users")
     assert resp_off.status_code == 200
     assert "Usage by user" in resp_off.text  # still the users page
-    assert "Wh · 7d" not in resp_off.text
+    assert "Energy · 7d" not in resp_off.text
     assert "Requests · 7d" in resp_off.text  # panel stays without metering
 
 

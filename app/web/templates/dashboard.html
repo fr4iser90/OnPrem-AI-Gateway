@@ -41,18 +41,18 @@
   <div class="panel-head">
     <div class="panel-head-text">
       <h2>Energy · fleet</h2>
-      <p class="panel-sub">Approximate GPU Wh from metered OK requests.
+      <p class="panel-sub">Approximate GPU energy from metered OK requests.
         <a href="/ops/usage?range=7#energy-by-owner">Full tables on Ops usage</a>.</p>
     </div>
   </div>
   <div class="pulse-kpis">
     <div>
       <div class="pulse-kpi-label">24h</div>
-      <div class="pulse-kpi-value">{% if watt_hours_day %}{{ '%.2f'|format(watt_hours_day) }}<span class="unit">Wh</span>{% else %}—{% endif %}</div>
+      <div class="pulse-kpi-value">{% if watt_hours_day %}{{ energy_value(watt_hours_day) }}<span class="unit">{{ energy_unit(watt_hours_day) }}</span>{% else %}—{% endif %}</div>
     </div>
     <div>
       <div class="pulse-kpi-label">7d</div>
-      <div class="pulse-kpi-value">{% if watt_hours_week %}{{ '%.2f'|format(watt_hours_week) }}<span class="unit">Wh</span>{% else %}—{% endif %}</div>
+      <div class="pulse-kpi-value">{% if watt_hours_week %}{{ energy_value(watt_hours_week) }}<span class="unit">{{ energy_unit(watt_hours_week) }}</span>{% else %}—{% endif %}</div>
     </div>
   </div>
 </section>

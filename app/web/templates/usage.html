@@ -36,11 +36,11 @@
     {% if gpu_power_enabled %}
     <div>
       <div class="pulse-kpi-label">Approx. energy · 24h</div>
-      <div class="pulse-kpi-value" title="Estimated from GPU samples × request duration">{% if watt_hours_day %}{{ '%.2f'|format(watt_hours_day) }}<span class="unit">Wh</span>{% else %}—{% endif %}</div>
+      <div class="pulse-kpi-value" title="Estimated from GPU samples × request duration">{% if watt_hours_day %}{{ energy_value(watt_hours_day) }}<span class="unit">{{ energy_unit(watt_hours_day) }}</span>{% else %}—{% endif %}</div>
     </div>
     <div>
       <div class="pulse-kpi-label">Approx. energy · {{ range_label }}</div>
-      <div class="pulse-kpi-value" title="Estimated GPU energy for this view">{% if watt_hours_period %}{{ '%.2f'|format(watt_hours_period) }}<span class="unit">Wh</span>{% else %}—{% endif %}</div>
+      <div class="pulse-kpi-value" title="Estimated GPU energy for this view">{% if watt_hours_period %}{{ energy_value(watt_hours_period) }}<span class="unit">{{ energy_unit(watt_hours_period) }}</span>{% else %}—{% endif %}</div>
     </div>
     {% endif %}
     {% if auth and auth.cost_display_enabled %}
@@ -51,7 +51,7 @@
     {% endif %}
   </div>
   {{ chart_daily | safe }}
-  <p class="pulse-foot">Throughput · last {{ range_label }}{% if gpu_power_enabled %} · Wh is approximate (sidecar samples){% endif %}{% if auth and auth.cost_display_enabled %} · Cost equivalents are estimates (energy × tariff), not billing{% endif %}</p>
+  <p class="pulse-foot">Throughput · last {{ range_label }}{% if gpu_power_enabled %} · energy is approximate (sidecar samples){% endif %}{% if auth and auth.cost_display_enabled %} · Cost equivalents are estimates (energy × tariff), not billing{% endif %}</p>
 </section>
 
 {% include "_usage_filters.html" %}
@@ -72,7 +72,7 @@
         <th>Model</th>
         <th>IP</th>
         <th>Tokens</th>
-        {% if gpu_power_enabled %}<th>W / Wh</th>{% endif %}
+        {% if gpu_power_enabled %}<th>W / energy</th>{% endif %}
         {% if auth and auth.cost_display_enabled %}<th title="Cost snapshot · energy × tariff · estimate, not billing">Cost</th>{% endif %}
         <th>Pool</th>
         <th>Audio/TTS</th>
@@ -100,7 +100,7 @@
         <td class="mono">{{ e.client_ip }}</td>
         <td class="mono">{% if e.tokens_in or e.tokens_out %}{{ e.tokens_in or 0 }}→{{ e.tokens_out or 0 }}{% else %}—{% endif %}</td>
         {% if gpu_power_enabled %}
-        <td class="mono">{% if e.power_status == 'no_probe' %}<span class="muted" title="GPU probe disabled for this source">off</span>{% elif e.power_status == 'unreachable' %}<span class="muted" title="Sidecar not reachable on source host:9105">sidecar?</span>{% elif e.watts is not none or e.watt_hours %}{% if e.watts is not none %}{{ '%.0f'|format(e.watts) }}W{% else %}—{% endif %} / {% if e.watt_hours %}{{ '%.3f'|format(e.watt_hours) }}{% else %}—{% endif %}{% else %}—{% endif %}</td>
+        <td class="mono">{% if e.power_status == 'no_probe' %}<span class="muted" title="GPU probe disabled for this source">off</span>{% elif e.power_status == 'unreachable' %}<span class="muted" title="Sidecar not reachable on source host:9105">sidecar?</span>{% elif e.watts is not none or e.watt_hours %}{% if e.watts is not none %}{{ '%.0f'|format(e.watts) }}W{% else %}—{% endif %} / {{ format_energy(e.watt_hours) }}{% else %}—{% endif %}</td>
         {% endif %}
         {% if auth and auth.cost_display_enabled %}
         <td class="mono" title="{% if e.cost_status == 'metered' %}Measured energy × tariff{% elif e.cost_status == 'estimated' %}Estimated energy × tariff{% else %}No metering data for this request{% endif %}">{{ format_cost(e.cost_eur, e.cost_status, auth.currency) }}</td>
@@ -194,13 +194,13 @@
   <div class="panel-head">
     <div class="panel-head-text">
       <h2>Energy by owner · {{ range_label }}</h2>
-      <p class="panel-sub">Approximate Wh rolled up across each user’s keys.</p>
+      <p class="panel-sub">Approximate energy rolled up across each user's keys.</p>
     </div>
   </div>
   <div class="table-wrap">
     <table class="table-compact">
       <thead>
-        <tr><th>Owner</th><th>Keys</th><th>OK</th><th>avg W</th><th>Wh</th>{% if auth and auth.cost_display_enabled %}<th title="Cost equivalent · sum of per-request snapshots · estimate, not billing">Cost</th>{% endif %}</tr>
+        <tr><th>Owner</th><th>Keys</th><th>OK</th><th>avg W</th><th>Energy</th>{% if auth and auth.cost_display_enabled %}<th title="Cost equivalent · sum of per-request snapshots · estimate, not billing">Cost</th>{% endif %}</tr>
       </thead>
       <tbody>
       {% for r in energy_by_owner %}
@@ -213,7 +213,7 @@
           <td class="num">{{ r.key_count }}</td>
           <td class="num">{{ r.ok_count }}</td>
           <td class="num">{% if r.watts_avg %}{{ '%.0f'|format(r.watts_avg) }}{% else %}—{% endif %}</td>
-          <td class="num"><strong>{{ '%.3f'|format(r.watt_hours) }}</strong></td>
+          <td class="num"><strong>{{ format_energy(r.watt_hours) }}</strong></td>
           {% if auth and auth.cost_display_enabled %}<td class="num"><strong>{% if r.cost %}{{ format_money(r.cost, auth.currency) }}{% else %}—{% endif %}</strong></td>{% endif %}
         </tr>
       {% endfor %}
@@ -234,7 +234,7 @@
   <div class="table-wrap">
     <table class="table-compact">
       <thead>
-        <tr><th>Owner</th><th>Key</th><th>OK</th><th>avg W</th><th>Wh</th>{% if auth and auth.cost_display_enabled %}<th title="Cost equivalent · sum of per-request snapshots · estimate, not billing">Cost</th>{% endif %}</tr>
+        <tr><th>Owner</th><th>Key</th><th>OK</th><th>avg W</th><th>Energy</th>{% if auth and auth.cost_display_enabled %}<th title="Cost equivalent · sum of per-request snapshots · estimate, not billing">Cost</th>{% endif %}</tr>
       </thead>
       <tbody>
       {% for r in energy_by_key %}
@@ -247,7 +247,7 @@
           <td class="mono">{{ r.key_label }}</td>
           <td class="num">{{ r.ok_count }}</td>
           <td class="num">{% if r.watts_avg %}{{ '%.0f'|format(r.watts_avg) }}{% else %}—{% endif %}</td>
-          <td class="num"><strong>{{ '%.3f'|format(r.watt_hours) }}</strong></td>
+          <td class="num"><strong>{{ format_energy(r.watt_hours) }}</strong></td>
           {% if auth and auth.cost_display_enabled %}<td class="num"><strong>{% if r.cost %}{{ format_money(r.cost, auth.currency) }}{% else %}—{% endif %}</strong></td>{% endif %}
         </tr>
       {% endfor %}
@@ -269,14 +269,14 @@
   <div class="table-wrap">
     <table class="table-compact">
       <thead>
-        <tr><th>Source</th><th>OK</th><th>Wh</th><th>Cost</th></tr>
+        <tr><th>Source</th><th>OK</th><th>Energy</th><th>Cost</th></tr>
       </thead>
       <tbody>
       {% for r in cost_by_source %}
         <tr>
           <td class="mono">{{ r.service }}</td>
           <td class="num">{{ r.ok_count }}</td>
-          <td class="num">{{ '%.3f'|format(r.watt_hours) }}</td>
+          <td class="num">{{ format_energy(r.watt_hours) }}</td>
           <td class="num"><strong>{% if r.cost %}{{ format_money(r.cost, auth.currency) }}{% else %}—{% endif %}</strong></td>
         </tr>
       {% endfor %}
@@ -299,7 +299,7 @@
           <th>n</th>
           <th>PP tok/s</th>
           <th>TG tok/s</th>
-          {% if gpu_power_enabled %}<th>avg W</th><th>avg Wh</th>{% endif %}
+          {% if gpu_power_enabled %}<th>avg W</th><th>avg energy</th>{% endif %}
           <th>Latency</th>
         </tr>
       </thead>
@@ -312,7 +312,7 @@
           <td class="num">{% if r.tg_tok_s_avg %}{{ '%.1f'|format(r.tg_tok_s_avg) }}{% else %}—{% endif %}</td>
           {% if gpu_power_enabled %}
           <td class="num">{% if r.watts_avg %}{{ '%.0f'|format(r.watts_avg) }}{% else %}—{% endif %}</td>
-          <td class="num">{% if r.watt_hours_avg %}{{ '%.4f'|format(r.watt_hours_avg) }}{% else %}—{% endif %}</td>
+          <td class="num">{% if r.watt_hours_avg %}{{ format_energy(r.watt_hours_avg) }}{% else %}—{% endif %}</td>
           {% endif %}
           <td class="num">{% if r.duration_ms_avg %}{% if r.duration_ms_avg >= 60000 %}{{ '%.1f'|format(r.duration_ms_avg / 60000) }} min{% else %}{{ '%.1f'|format(r.duration_ms_avg / 1000) }} s{% endif %}{% else %}—{% endif %}</td>
         </tr>
@@ -332,7 +332,7 @@
   {% if daily_rows %}
   <div class="table-wrap">
     <table>
-      <thead><tr>{% if ops_mode %}<th>Owner</th>{% endif %}{% if teams_enabled %}<th>Team</th>{% endif %}<th>Key</th><th>Service</th><th>Model</th><th>OK</th><th>Tokens in</th>{% if gpu_power_enabled %}<th>Wh</th>{% endif %}{% if auth and auth.cost_display_enabled %}<th title="Sum of cost snapshots for this day — estimate, not billing">Cost</th>{% endif %}<th>Pool</th><th>Audio s</th></tr></thead>
+      <thead><tr>{% if ops_mode %}<th>Owner</th>{% endif %}{% if teams_enabled %}<th>Team</th>{% endif %}<th>Key</th><th>Service</th><th>Model</th><th>OK</th><th>Tokens in</th>{% if gpu_power_enabled %}<th>Energy</th>{% endif %}{% if auth and auth.cost_display_enabled %}<th title="Sum of cost snapshots for this day — estimate, not billing">Cost</th>{% endif %}<th>Pool</th><th>Audio s</th></tr></thead>
       <tbody>
       {% for r in daily_rows %}
         {% set om = owner_by_key.get(r.api_key_id) if r.api_key_id is not none else none %}
@@ -350,7 +350,7 @@
           <td class="mono">{{ r.model or '—' }}</td>
           <td class="num">{{ r.ok_count }}</td>
           <td class="num">{{ r.tokens_in or 0 }}</td>
-          {% if gpu_power_enabled %}<td class="num">{% if r.watt_hours %}{{ '%.3f'|format(r.watt_hours) }}{% else %}—{% endif %}</td>{% endif %}
+          {% if gpu_power_enabled %}<td class="num">{% if r.watt_hours %}{{ format_energy(r.watt_hours) }}{% else %}—{% endif %}</td>{% endif %}
           {% if auth and auth.cost_display_enabled %}<td class="num">{% if r.cost_eur %}{{ format_money(r.cost_eur, auth.currency) }}{% else %}—{% endif %}</td>{% endif %}
           <td class="num">{% if r.pool_cost %}{{ '%.1f'|format(r.pool_cost) }}{% else %}—{% endif %}</td>
           <td class="num">{{ '%.1f'|format(r.audio_seconds or 0) }}</td>
