@@ -5,7 +5,7 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.7] — 2026-12-24
 
 ### Added
 
@@ -142,6 +142,7 @@ First tagged release. Early production: API and UI are usable; contracts may sti
 - Owner/user labels show email when username is still `pending-*`
 - Large JSON body model extraction for clients that send big chat payloads
 
+[0.5.7]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.7
 [0.5.6]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.6
 [0.5.5]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.5
 [0.5.4]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.4
