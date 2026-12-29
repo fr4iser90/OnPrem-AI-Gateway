@@ -166,6 +166,21 @@
                 <input type="checkbox" name="temp_guard_enabled" {% if src.temp_guard_enabled %}checked{% endif %}>
                 Thermal guard
               </label>
+              <label class="svc-dialect" title="Optional HTTP endpoint this gateway POSTs to when you press Start — a host-side controller (webhook script, systemd socket, docker run) has to listen there. Empty = no Start button.">
+                Start URL
+                <input class="mono svc-conc" type="url" name="control_start_url"
+                       value="{{ src.control_start_url or '' }}" placeholder="http://host:8123/start">
+              </label>
+              <label class="svc-dialect" title="Optional HTTP endpoint this gateway POSTs to when you press Stop. Empty = no Stop button.">
+                Stop URL
+                <input class="mono svc-conc" type="url" name="control_stop_url"
+                       value="{{ src.control_stop_url or '' }}" placeholder="http://host:8123/stop">
+              </label>
+              <label class="svc-dialect" title="Optional Bearer token sent with the control call. Stored encrypted at rest. Leave blank to keep the current token.">
+                Ctrl token
+                <input type="password" name="control_token" autocomplete="new-password"
+                       placeholder="{% if src.control_token %}keep current{% else %}optional{% endif %}">
+              </label>
               <button class="btn-sm primary" type="submit">Save</button>
             </div>
             <p class="muted hint-tight">
@@ -201,6 +216,21 @@
                 <button class="btn-sm primary" type="submit">Activate</button>
                 {% endif %}
           </form>
+          {% if src.control_start_url or src.control_stop_url %}
+          <form method="post" action="/services/{{ src.id }}/control" class="inline-form">
+            <input type="hidden" name="action" value="start">
+            <button class="btn-sm" type="submit"
+                    title="{% if src.control_start_url %}POST the configured start endpoint{% else %}No start URL configured{% endif %}"
+                    {% if not src.control_start_url %}disabled{% endif %}>Start</button>
+          </form>
+          <form method="post" action="/services/{{ src.id }}/control" class="inline-form"
+                onsubmit="return confirm({{ ('Stop ' ~ src.name ~ '? The service on that box goes down — your gateway will mark it unhealthy until it is back.') | tojson }});">
+            <input type="hidden" name="action" value="stop">
+            <button class="btn-sm" type="submit"
+                    title="{% if src.control_stop_url %}POST the configured stop endpoint{% else %}No stop URL configured{% endif %}"
+                    {% if not src.control_stop_url %}disabled{% endif %}>Stop</button>
+          </form>
+          {% endif %}
           <form method="post" action="/services/{{ src.id }}/delete" class="inline-form"
                 onsubmit="return confirm({{ delete_confirm[src.name]|tojson }});">
             <button class="btn-sm btn-after" type="submit">Delete</button>

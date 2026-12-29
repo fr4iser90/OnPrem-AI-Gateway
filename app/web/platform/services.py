@@ -2,16 +2,18 @@ from __future__ import annotations
 
 from typing import Annotated
 
+import httpx
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from ...audit import write_audit
-from ...config import API_STYLES, KINDS, dialect_choices
+from ...config import API_STYLES, KINDS, dialect_choices, get_settings
+from ...crypto_util import decrypt_secret, encrypt_secret
 from ...data.backends import get_source_by_name, source_chip_rows
 from ...data.dialects import dialect_blurb_for_kind
 from ...data.db import get_db
-from ...data.models import WebUser
+from ...data.models import BackendSource, WebUser
 from ..session import require_platform_admin
 from ..shared import templates, _settings
 
@@ -163,6 +165,9 @@ def services_update(
     name: str = Form(""),
     hardware: str = Form(""),
     temp_guard_enabled: str | None = Form(None),
+    control_start_url: str = Form(""),
+    control_stop_url: str = Form(""),
+    control_token: str = Form(""),
 ):
     from ...data.backends import (
         normalize_backend,
@@ -217,6 +222,21 @@ def services_update(
     qt = _opt_int_field(queue_timeout_sec)
     src.queue_timeout_sec = qt if qt and qt > 0 else None
     src.tdp_watts = _opt_positive_float(tdp_watts, max_value=5000.0)
+    for label, raw in (("start", control_start_url), ("stop", control_stop_url)):
+        s_url = (raw or "").strip()
+        if s_url and not s_url.startswith(("http://", "https://")):
+            request.session["flash_err"] = (
+                f"{src.name}: {label} URL must start with http:// or https://"
+            )
+            return RedirectResponse("/services", status_code=303)
+    src.control_start_url = (control_start_url or "").strip()[:512]
+    src.control_stop_url = (control_stop_url or "").strip()[:512]
+    tok = (control_token or "").strip()
+    if tok and not tok.startswith("enc:"):
+        tok = encrypt_secret(tok, get_settings().session_secret)
+    if tok:
+        # Blank keeps the current token (same pattern as the SMTP password).
+        src.control_token = tok[:512]
     src.hardware = normalize_hardware_label(hardware)
     err = rename_source(db, src, name or src.name)
     if err:
@@ -230,7 +250,8 @@ def services_update(
         entity_id=src.id,
         detail=(
             f"{src.name} addr={'set' if src.address else 'empty'} "
-            f"style={src.api_style}"
+            f"style={src.api_style} "
+            f"control={'yes' if (src.control_start_url or src.control_stop_url) else 'no'}"
         ),
     )
     db.commit()
@@ -238,6 +259,84 @@ def services_update(
 
     kick_refresh()
     request.session["flash_ok"] = f"Source '{src.name}' saved."
+    return RedirectResponse("/services", status_code=303)
+
+
+@router.post("/services/{source_id}/control")
+def services_control(
+    source_id: int,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[WebUser, Depends(require_platform_admin)],
+    action: str = Form(""),
+):
+    """Admin-only: POST the configured start/stop endpoint of a source.
+
+    The gateway never interprets the response beyond the HTTP status — the
+    host-side controller does the actual work. Timeout is hard, redirects
+    are not followed, and every attempt (success or failure) is audited.
+    """
+    action = (action or "").strip().lower()
+    src = db.get(BackendSource, source_id)
+    if src is None:
+        request.session["flash_err"] = "Source not found"
+        return RedirectResponse("/services", status_code=303)
+    if action not in ("start", "stop"):
+        request.session["flash_err"] = "Unknown control action"
+        return RedirectResponse("/services", status_code=303)
+    url = (src.control_start_url if action == "start" else src.control_stop_url) or ""
+    if not url:
+        request.session["flash_err"] = (
+            f"No {action} endpoint configured for '{src.name}'"
+        )
+        return RedirectResponse("/services", status_code=303)
+
+    headers = {}
+    if src.control_token:
+        try:
+            token = decrypt_secret(src.control_token, get_settings().session_secret)
+        except ValueError as exc:
+            request.session["flash_err"] = str(exc)
+            return RedirectResponse("/services", status_code=303)
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+
+    try:
+        resp = httpx.post(url, timeout=10.0, follow_redirects=False, headers=headers)
+        status = f"HTTP {resp.status_code}"
+    except httpx.HTTPError as exc:
+        write_audit(
+            db,
+            actor=user,
+            action="source.control",
+            entity_type="backend_source",
+            entity_id=src.id,
+            detail=f"{src.name} {action} -> error ({exc.__class__.__name__})",
+        )
+        db.commit()
+        request.session["flash_err"] = (
+            f"Control call to '{src.name}' failed: {exc.__class__.__name__}"
+        )
+        return RedirectResponse("/services", status_code=303)
+
+    ok = resp.status_code < 300
+    write_audit(
+        db,
+        actor=user,
+        action="source.control",
+        entity_type="backend_source",
+        entity_id=src.id,
+        detail=f"{src.name} {action} -> {status}",
+    )
+    db.commit()
+    if ok:
+        request.session["flash_ok"] = (
+            f"{action.capitalize()} command sent to '{src.name}' ({status})."
+        )
+    else:
+        request.session["flash_err"] = (
+            f"Control endpoint for '{src.name}' answered {status}."
+        )
     return RedirectResponse("/services", status_code=303)
 
 

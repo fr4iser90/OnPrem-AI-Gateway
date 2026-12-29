@@ -5,6 +5,12 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Optional start/stop control for backend sources**: each source can be given a start and/or stop HTTP endpoint (plus an optional Bearer token, stored encrypted). Admins then see Start/Stop buttons on the Services page; the gateway POSTs to the configured URL (10 s timeout, no redirects) and a host-side controller does the actual work. Every attempt — success or failure — is written to the audit log. Backup export/import carries the URLs (never the token).
+
 ## [0.5.9] — 2026-12-24
 
 ### Changed

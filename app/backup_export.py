@@ -131,6 +131,8 @@ def build_export(db: Session) -> dict[str, Any]:
                 "queue_timeout_sec": s.queue_timeout_sec,
                 "temp_guard_enabled": bool(s.temp_guard_enabled),
                 "disabled": bool(s.disabled),
+                "control_start_url": s.control_start_url or "",
+                "control_stop_url": s.control_stop_url or "",
             }
         )
 
@@ -351,6 +353,8 @@ def apply_import(
             temp_guard_enabled=bool(raw.get("temp_guard_enabled", True)),
         )
         src.engine_override = (raw.get("engine_override") or "")[:64]
+        src.control_start_url = (raw.get("control_start_url") or "")[:512]
+        src.control_stop_url = (raw.get("control_stop_url") or "")[:512]
         src.max_concurrency = raw.get("max_concurrency")
         src.queue_timeout_sec = raw.get("queue_timeout_sec")
         src.is_default = bool(raw.get("is_default"))

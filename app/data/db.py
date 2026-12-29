@@ -181,6 +181,9 @@ def _ensure_columns(eng) -> None:
             ("queue_timeout_sec", "INTEGER"),
             ("tdp_watts", "FLOAT"),
             ("disabled", "BOOLEAN DEFAULT 0"),
+            ("control_start_url", "VARCHAR(512) DEFAULT ''"),
+            ("control_stop_url", "VARCHAR(512) DEFAULT ''"),
+            ("control_token", "VARCHAR(512) DEFAULT ''"),
         ],
         "service_grants": [
             ("user_id", "INTEGER"),

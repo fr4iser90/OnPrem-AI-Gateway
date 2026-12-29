@@ -412,6 +412,12 @@ class BackendSource(Base):
     # Parked, not deleted: excluded from routing, fleet probes and catalog
     # sync while keeping grants, catalog rows and all config intact.
     disabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Optional start/stop control: admin-only buttons on /services POST to
+    # these URLs (host-side controller required). Empty = no control for
+    # this source. control_token is a Bearer token, encrypted at rest.
+    control_start_url: Mapped[str] = mapped_column(String(512), default="")
+    control_stop_url: Mapped[str] = mapped_column(String(512), default="")
+    control_token: Mapped[str] = mapped_column(String(512), default="")
 
 
 class ModelAlias(Base):
