@@ -208,6 +208,55 @@ On the **GPU / source host**, you can run `services/source-sidecar/` so the gate
 
 ---
 
+## Optional: source start/stop control
+
+Each source can be given a start and/or stop HTTP endpoint in **Services** (platform admin only). When configured, Start/Stop buttons appear next to the source; pressing one makes the gateway `POST` to that URL. A small controller on the target host does the actual work — e.g. `systemctl start/stop`, `docker start/stop`, or any script you like.
+
+What the gateway sends and checks:
+
+- `POST` to the configured `http://` / `https://` URL, 10 s hard timeout, redirects are **not** followed
+- Optional `Authorization: Bearer <token>` header when a token is set in the source editor (stored encrypted at rest, never exported in backups; blank keeps the current token)
+- Any `2xx` answer counts as success; anything else is reported as a failed control call
+- Every attempt — success or failure — is written to the audit log (`source.control`)
+
+Minimal controller example (Python, stdlib only) — run it on the host that serves the model:
+
+```python
+#!/usr/bin/env python3
+"""source-control.py — start/stop a systemd unit on request."""
+import subprocess
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+UNIT = "llama-server.service"  # the unit to start/stop
+TOKEN = "change-me"            # must match the Ctrl token in the gateway; "" = no check
+PORT = 8123
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        path = self.path.rstrip("/")
+        if path not in ("/start", "/stop"):
+            self.send_error(404)
+            return
+        if TOKEN and self.headers.get("Authorization") != f"Bearer {TOKEN}":
+            self.send_error(403)
+            return
+        action = "start" if path == "/start" else "stop"
+        subprocess.run(["systemctl", action, UNIT], check=True)
+        self.send_response(200)
+        self.end_headers()
+
+    def log_message(self, fmt, *args):
+        pass
+
+
+HTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+```
+
+Then enter `http://<host>:8123/start` and `http://<host>:8123/stop` as the Start/Stop URLs in the source editor. Keep the controller LAN-only or put it behind your own auth — anyone who can reach it can stop the service.
+
+---
+
 ## Project layout
 
 ```

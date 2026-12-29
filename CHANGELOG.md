@@ -9,7 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Optional start/stop control for backend sources**: each source can be given a start and/or stop HTTP endpoint (plus an optional Bearer token, stored encrypted). Admins then see Start/Stop buttons on the Services page; the gateway POSTs to the configured URL (10 s timeout, no redirects) and a host-side controller does the actual work. Every attempt — success or failure — is written to the audit log. Backup export/import carries the URLs (never the token).
+- **Optional start/stop control for backend sources**: each source can be given a start and/or stop HTTP endpoint (plus an optional Bearer token, stored encrypted). Admins then see Start/Stop buttons on the Services page; the gateway POSTs to the configured URL and a host-side controller does the actual start/stop. Every attempt — success or failure — is written to the audit log. Backup export/import carries the URLs (never the token).
+
+What the gateway supports, and what your controller has to do:
+
+- Opt-in per source: empty URLs mean no buttons; only `http://` / `https://` endpoints are accepted
+- The gateway sends a plain HTTP **POST** with a 10 s hard timeout and does not follow redirects — answer quickly, and queue the real work on your side if it takes longer
+- When a token is configured it is sent as `Authorization: Bearer <token>`; the token is encrypted at rest and never exported in backups
+- Any 2xx answer counts as success; anything else is reported as a failed control call
+- The controller runs on the target host and does the work itself (e.g. a small webhook script calling `systemctl start/stop` or `docker start/stop`) — a minimal example lives in the README under "Optional: source start/stop control"
 
 ## [0.5.9] — 2026-12-24
 
