@@ -82,7 +82,7 @@ You register **sources** in the UI (or seed them once via `.env` on an empty DB)
 
 1. Log in → change password if asked  
 2. Open **API Keys** (or use the key admin created) — copy the snippets once  
-3. Open **Help** for base URL + what `auto` means  
+3. Open **Help** for base URL, `auto`, and copyable per-service examples (chat, Anthropic, embeddings, image, STT, TTS, extract) — each with comments you can paste into a client or an LLM  
 4. In the client: base URL = gateway `/v1`, header = API key, model = `auto` when possible  
 
 ---

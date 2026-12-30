@@ -5,6 +5,12 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **/help: copyable, commented examples for every service type** — the Getting-started page now ships ready-to-paste request examples for model listing, chat, Anthropic messages, embeddings, image generation, speech-to-text, text-to-speech, schema extract, and the usage API. Every snippet carries `#` comments that document the endpoint, the auth header, and each body field, so a copied snippet doubles as a format note a client — or an LLM — can read and act on. Each example gets a **Copy** button (Clipboard API, with a select-the-text fallback for non-secure origins) that puts the whole commented block on the clipboard. A pointer to `GET /v1/models?kinds=all` shows how to discover the STT/TTS/image model ids that `/v1/models` hides by default
+
 ## [0.5.12] — 2026-12-30
 
 ### Added

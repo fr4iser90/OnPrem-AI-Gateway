@@ -2748,3 +2748,49 @@ button.badge.badge-toggle:focus-visible {
 .field-compact { margin: 0; }
 .field-compact label { margin-bottom: 0.25rem; }
 .panel-users-list { margin-bottom: 0; }
+
+/* /help — API example snippets with copy buttons */
+.api-examples-intro { margin: 0 0 0.9rem; }
+.api-example {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  margin-bottom: 0.9rem;
+}
+.api-example:last-child { margin-bottom: 0; }
+.api-example-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.7rem;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+}
+.api-example-title { font-weight: 600; font-size: 0.9rem; margin: 0; }
+.api-method {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+  margin-right: 0.45rem;
+}
+.api-example-desc { margin: 0.45rem 0.7rem 0; }
+.code-block {
+  margin: 0;
+  padding: 0.7rem 0.8rem;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  line-height: 1.55;
+  background: var(--bg-elev);
+  white-space: pre;
+  tab-size: 2;
+}
+.copy-btn {
+  flex: 0 0 auto;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.75rem;
+}
+.copy-btn.is-copied { border-color: var(--accent); color: var(--accent); }

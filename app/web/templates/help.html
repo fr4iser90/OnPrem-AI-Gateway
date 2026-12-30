@@ -47,8 +47,158 @@
 {% endif %}
 
 <section class="panel field-gap-md">
-  <h2>Quick curl</h2>
-  <pre class="mono text-sm select-all">curl -s {{ api_base }}/models -H "X-Api-Key: YOUR_KEY"</pre>
-  <p class="muted text-sm">Create a key under <a href="/keys">API Keys</a> — the secret is shown once with copy-paste snippets.</p>
+  <h2>API examples</h2>
+  <p class="muted text-sm api-examples-intro">
+    Copy any example — the <span class="mono">#</span> comments document every field, so a snippet doubles as a
+    format note for a client or an AI assistant. Replace <span class="mono">YOUR_KEY</span> with your key from
+    <a href="/keys">API Keys</a>; the model ids come from the list-models call below.
+  </p>
+
+  <div class="api-example">
+    <div class="api-example-head">
+      <p class="api-example-title"><span class="api-method">GET</span>List models</p>
+      <button class="btn copy-btn" type="button" data-copy="#ex-models">Copy</button>
+    </div>
+    <pre class="code-block select-all" id="ex-models"># Discover the models this key may call.
+# GET /v1/models — chat, embeddings and extractor models by default.
+# Add ?kinds=all (or ?kinds=stt,tts,image) to also list audio / image models.
+curl -s "{{ api_base }}/models?kinds=all" -H "X-Api-Key: YOUR_KEY"</pre>
+  </div>
+
+  <div class="api-example">
+    <div class="api-example-head">
+      <p class="api-example-title"><span class="api-method">POST</span>Chat</p>
+      <button class="btn copy-btn" type="button" data-copy="#ex-chat">Copy</button>
+    </div>
+    <pre class="code-block select-all" id="ex-chat"># Chat completions — OpenAI-compatible.
+# POST /v1/chat/completions
+# Auth:  X-Api-Key header (or "Authorization: Bearer YOUR_KEY")
+# Body:  JSON
+#   model     "auto" (recommended — follows your fleet) or a model id from the list call
+#   messages  conversation history; each {"role", "content"}, role = system | user | assistant
+#   stream    true for server-sent events (optional)
+curl -s "{{ api_base }}/chat/completions" \
+  -H "X-Api-Key: YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"auto","messages":[{"role":"user","content":"Hello"}]}'</pre>
+  </div>
+
+  <div class="api-example">
+    <div class="api-example-head">
+      <p class="api-example-title"><span class="api-method">POST</span>Anthropic messages</p>
+      <button class="btn copy-btn" type="button" data-copy="#ex-anthropic">Copy</button>
+    </div>
+    <pre class="code-block select-all" id="ex-anthropic"># Anthropic Messages dialect (Claude Code compatible), translated to chat upstream.
+# POST /v1/messages
+# Auth:  x-api-key header + an anthropic-version header
+# Body:  JSON
+#   model       "auto" or a chat model id
+#   max_tokens  required — cap on response tokens
+#   messages    conversation; a system prompt may be top-level or a message
+curl -s "{{ api_base }}/messages" \
+  -H "x-api-key: YOUR_KEY" \
+  -H "anthropic-version: 2023-06-01" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"auto","max_tokens":256,"messages":[{"role":"user","content":"Hello"}]}'</pre>
+  </div>
+
+  <div class="api-example">
+    <div class="api-example-head">
+      <p class="api-example-title"><span class="api-method">POST</span>Embeddings</p>
+      <button class="btn copy-btn" type="button" data-copy="#ex-embed">Copy</button>
+    </div>
+    <pre class="code-block select-all" id="ex-embed"># Embeddings.
+# POST /v1/embeddings
+# Body: JSON
+#   model  an embedding model id (GET /v1/models?kinds=embed)
+#   input  a string, or an array of strings, to embed
+curl -s "{{ api_base }}/embeddings" \
+  -H "X-Api-Key: YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"YOUR_EMBED_MODEL","input":"Hello"}'</pre>
+  </div>
+
+  <div class="api-example">
+    <div class="api-example-head">
+      <p class="api-example-title"><span class="api-method">POST</span>Image generation</p>
+      <button class="btn copy-btn" type="button" data-copy="#ex-image">Copy</button>
+    </div>
+    <pre class="code-block select-all" id="ex-image"># Image generation — answers with base64 PNG in data[].b64_json.
+# POST /v1/images/generations
+# Body: JSON
+#   model            image source / model id (optional with a single image source)
+#   prompt           required — what to generate
+#   size             "WIDTHxHEIGHT", 256–2048 per side, divisible by 16 (e.g. "1024x1024")
+#   n                images per call — must be 1
+#   negative_prompt  optional — what to avoid
+#   seed             optional integer — for reproducible results
+curl -s "{{ api_base }}/images/generations" \
+  -H "X-Api-Key: YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"YOUR_IMAGE_MODEL","prompt":"a red fox in snow","size":"1024x1024","n":1}'</pre>
+  </div>
+
+  <div class="api-example">
+    <div class="api-example-head">
+      <p class="api-example-title"><span class="api-method">POST</span>Speech to text</p>
+      <button class="btn copy-btn" type="button" data-copy="#ex-stt">Copy</button>
+    </div>
+    <pre class="code-block select-all" id="ex-stt"># Speech-to-text — multipart form upload (not JSON).
+# POST /v1/audio/transcriptions
+# Form fields:
+#   file    required — the audio file (mp3, wav, …)
+#   model   your STT model id (GET /v1/models?kinds=stt)
+#   language, response_format, prompt   optional
+curl -s "{{ api_base }}/audio/transcriptions" \
+  -H "X-Api-Key: YOUR_KEY" \
+  -F "file=@audio.mp3" \
+  -F "model=YOUR_STT_MODEL"</pre>
+  </div>
+
+  <div class="api-example">
+    <div class="api-example-head">
+      <p class="api-example-title"><span class="api-method">POST</span>Text to speech</p>
+      <button class="btn copy-btn" type="button" data-copy="#ex-tts">Copy</button>
+    </div>
+    <pre class="code-block select-all" id="ex-tts"># Text-to-speech — returns audio bytes, so save with -o.
+# POST /v1/audio/speech
+# Body: JSON
+#   model            the TTS voice / model id (GET /v1/models?kinds=tts) — not the word "tts"
+#   input            required — the text to speak
+#   response_format  optional — wav | mp3 | … (backend default)
+#   voice, speed     optional (used by some backends)
+curl -s "{{ api_base }}/audio/speech" \
+  -H "X-Api-Key: YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"YOUR_TTS_VOICE","input":"Hello world","response_format":"wav"}' \
+  -o speech.wav</pre>
+  </div>
+
+  <div class="api-example">
+    <div class="api-example-head">
+      <p class="api-example-title"><span class="api-method">POST</span>Schema extract</p>
+      <button class="btn copy-btn" type="button" data-copy="#ex-extract">Copy</button>
+    </div>
+    <pre class="code-block select-all" id="ex-extract"># Schema extraction (Knowledge-Build) — chat-completions shape, routed to your
+# extractor source pool.
+# POST /v1/extract
+# Body: JSON — same shape as chat completions (model + messages); carry the schema
+#       and the document in the message content / response_format as your tool expects.
+curl -s "{{ api_base }}/extract" \
+  -H "X-Api-Key: YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"YOUR_EXTRACT_MODEL","messages":[{"role":"user","content":"Extract the entities from this text."}]}'</pre>
+  </div>
+
+  <div class="api-example">
+    <div class="api-example-head">
+      <p class="api-example-title"><span class="api-method">GET</span>My usage</p>
+      <button class="btn copy-btn" type="button" data-copy="#ex-usage">Copy</button>
+    </div>
+    <pre class="code-block select-all" id="ex-usage"># Your own usage, scoped to the calling key: totals, per-day and per-model breakdown.
+# GET /v1/usage?days=N
+curl -s "{{ api_base }}/usage?days=30" -H "X-Api-Key: YOUR_KEY"</pre>
+  </div>
 </section>
+<script src="/static/copy.js?v={{ app_version }}"></script>
 {% endblock %}

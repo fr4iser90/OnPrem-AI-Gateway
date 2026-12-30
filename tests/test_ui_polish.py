@@ -95,6 +95,35 @@ def test_help_shows_context_lengths(admin_client):
     assert "context window to no more than this" in resp.text
 
 
+def test_help_has_commented_service_examples(admin_client):
+    resp = admin_client.get("/help")
+    assert resp.status_code == 200
+    text = resp.text
+    # Every service type ships a copyable, commented example. The endpoint path
+    # is documented inside the comment block, so this holds regardless of how
+    # api_base renders (public host, loopback fallback, …).
+    for frag in (
+        "/v1/models",
+        "/v1/chat/completions",
+        "/v1/messages",
+        "/v1/embeddings",
+        "/v1/images/generations",
+        "/v1/audio/transcriptions",
+        "/v1/audio/speech",
+        "/v1/extract",
+        "/v1/usage",
+    ):
+        assert frag in text, f"/help is missing an example for {frag}"
+    # Each example has a copy button wired to its <pre>, and the copy script loads
+    assert text.count("copy-btn") >= 9
+    assert 'data-copy="#ex-chat"' in text
+    assert "copy.js?v=" in text
+    # The field-documenting comments must survive into the copied snippet text —
+    # that is what makes the note readable by a client or an LLM.
+    assert "# POST /v1/chat/completions" in text
+    assert "role = system | user | assistant" in text
+
+
 def test_static_assets_carry_version_query(admin_client):
     resp = admin_client.get("/keys")
     assert resp.status_code == 200
