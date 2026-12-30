@@ -5,6 +5,12 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **`GET /v1/help`: the `anthropic` capability now carries the model list** — the Anthropic Messages block mirrors the visible chat `models` and `aliases` (previously it only referenced them in a note), so agents configuring Claude-Code-style clients get everything in one block
+
 ## [0.5.15] — 2026-12-30
 
 ### Added

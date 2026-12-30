@@ -94,6 +94,9 @@ def test_help_unrestricted_key_sees_all_capabilities(admin_client):
     }
     assert caps["chat"]["models"] == ["m-chat"]
     assert caps["chat"]["aliases"] == ["auto"]
+    # The Anthropic block mirrors the chat model list (one-stop for agents).
+    assert caps["anthropic"]["models"] == caps["chat"]["models"]
+    assert caps["anthropic"]["aliases"] == caps["chat"]["aliases"]
     assert caps["embed"]["models"] == ["m-embed"]
     assert caps["extractor"]["models"] == ["m-extract"]
     assert caps["stt"]["models"] == ["m-stt"]
@@ -138,6 +141,7 @@ def test_help_restricted_key_only_sees_granted_services(admin_client):
     assert "chat" in caps
     assert caps["chat"]["models"] == ["m-chat"]
     assert "anthropic" in caps
+    assert caps["anthropic"]["models"] == ["m-chat"]
     for kind in ("embed", "extractor", "stt", "tts", "image"):
         assert kind not in caps
     # No ungranted model id leaks anywhere in the document.

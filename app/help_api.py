@@ -86,6 +86,8 @@ def build_help_payload(db: Session, api_key, base_url: str) -> dict:
         }
         caps["anthropic"] = {
             "endpoint": "POST /v1/messages",
+            "models": chat_models,
+            "aliases": alias_ids,
             "note": (
                 "Anthropic Messages dialect (Claude Code compatible) — translated "
                 "to chat upstream; same models and aliases as chat."
