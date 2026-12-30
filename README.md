@@ -173,6 +173,7 @@ Same product; only how you reach it changes. See `.env.example` for cookie/HTTPS
 | Path | Purpose |
 |------|---------|
 | `GET /v1/models` | Chat (+ embed + extractor) this key may see. STT/TTS use `/v1/audio/*` (not listed by default; `?kinds=all` opt-in) |
+| `GET /v1/help` | Capability help for this key: endpoints, args, models, aliases, runnable examples — per-key filtered JSON for agents |
 | `/v1/chat/completions` (and related chat paths) | Chat — routed by `model` |
 | `/v1/messages` | Anthropic Messages dialect (translated to chat completions upstream) |
 | `/v1/embeddings` | Embeddings — routed by `model` |
@@ -184,6 +185,14 @@ Same product; only how you reach it changes. See `.env.example` for cookie/HTTPS
 Unknown, disabled, or missing `model` → clear error (`unknown_model` / `missing_model`), not a random other server.
 
 Aliases such as **`auto`**, **`auto-quality`**, **`auto-long`** can be configured under **Settings → Routing**.
+
+### Capability help for agents
+
+`GET /v1/help` returns a JSON document scoped to the calling key — one entry per capability it can actually use (`chat`, `anthropic`, `embed`, `extractor`, `stt`, `tts`, `image`), each with `endpoint`, per-field `args` (including constraints like the image `size` bounds or the TTS voice-id rule), the visible `models` / `aliases`, and a runnable `curl` `example` with a `YOUR_KEY` placeholder. Agents can self-configure from it; it applies the same visibility rules as `GET /v1/models`, so it never advertises more than the key may call, and it never echoes the real key.
+
+```bash
+curl -s https://YOUR_HOST/v1/help -H "X-Api-Key: YOUR_KEY"
+```
 
 Health / version: `GET /healthz` → `{"status":"ok","version":"0.5.14"}`. Metrics: `GET /metrics`.
 

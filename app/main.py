@@ -492,6 +492,30 @@ def create_app() -> FastAPI:
             return JSONResponse({"error": "expired_api_key"}, status_code=401)
         return JSONResponse(usage_summary_for_key(db, api_key, days=days))
 
+    @app.get("/v1/help")
+    @app.get("/v1/onprem/help")
+    def onprem_help(request: Request, db: Session = Depends(get_db)):
+        """Per-key capability help: what this key may call, how, with which args.
+
+        Same key auth and same visibility primitives as /v1/models — the document
+        can never advertise more than the calling key may use.
+        """
+        from .config import public_api_base
+        from .data.catalog import load_api_key
+        from .data.models import dt_is_past
+        from .help_api import build_help_payload
+
+        raw_key = request.headers.get("x-api-key") or ""
+        auth_hdr = request.headers.get("authorization") or ""
+        if not raw_key and auth_hdr.lower().startswith("bearer "):
+            raw_key = auth_hdr[7:].strip()
+        api_key = load_api_key(db, raw_key)
+        if api_key is None:
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+        if dt_is_past(api_key.expires_at):
+            return JSONResponse({"error": "expired_api_key"}, status_code=401)
+        return JSONResponse(build_help_payload(db, api_key, public_api_base()))
+
     @app.api_route("/v1/auth/check", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"])
     async def auth_check(request: Request, db: Session = Depends(get_db)):
         settings = request.app.state.settings

@@ -5,6 +5,12 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **`GET /v1/help` — per-key capability help for agents and clients**: a machine-readable JSON document that tells the calling API key exactly what it may use on this gateway. Supported capabilities: **chat** (`POST /v1/chat/completions`), **Anthropic messages** (`POST /v1/messages`), **embeddings** (`POST /v1/embeddings`), **schema extract** (`POST /v1/extract`), **speech-to-text** (`POST /v1/audio/transcriptions`, multipart `file` + `model`), **text-to-speech** (`POST /v1/audio/speech` — `model` is the voice id, not the word "tts") and **image generation** (`POST /v1/images/generations` — `size` 256–2048 per side divisible by 16, `n` must be 1, optional `negative_prompt` / `seed`, answers base64 in `data[].b64_json`). Each capability carries the visible model ids and aliases, a per-field `args` description and a runnable `curl` `example` using a `YOUR_KEY` placeholder — the caller's real key is never echoed. Auth is identical to `/v1/models` / `/v1/usage` (`X-Api-Key` or `Authorization: Bearer`; 401 for invalid or expired keys). The response applies the same visibility rules as `GET /v1/models` (service grants, model allowlists, enabled catalog rows, parked sources excluded), so it never advertises more than the key may call — capabilities without a visible model or alias are omitted entirely. The reverse proxy routes `location = /v1/help` straight to the app's own key auth (no `auth_request` hop, same reason as `/v1/usage`). See the README section “Capability help for agents” for usage
+
 ## [0.5.14] — 2026-12-30
 
 ### Added
