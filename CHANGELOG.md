@@ -5,6 +5,14 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Admin API: grant management** (`/api/admin/v1/…`): service grants and model allowlists for **users, teams, and API keys** are now manageable as JSON — not only through the browser UI. New endpoints: `GET /users`, `GET /teams`, `GET /keys` list the grant targets with their ids, and `GET`/`PUT …/{id}/grants` reads or **replaces** a target's `services` + `models` in one call. Key grants are clamped to the owner's (or team's) ceiling exactly like the UI, so a key can never exceed its owner's access; a platform-admin user refuses grant edits because they already have full access. A key with an empty service list inherits its owner's full access (the UI's "none checked = all from grant"); empty services on a user/team grant nothing. Every change is audited (`admin_api.grant.update`)
+
+- **Admin API: source start/stop control** (`POST /api/admin/v1/sources/{id}/control` with body `{"action": "start"}` or `{"action": "stop"}`): trigger a source's configured start/stop endpoint from a script — the same behaviour as the buttons on the Services page. The gateway sends a plain HTTP **POST** (hard 10 s timeout, redirects not followed), adds `Authorization: Bearer <token>` when the source has a control token, and counts any `2xx` as success; the host-side controller does the actual work. Every attempt — success or failure — is audited (`admin_api.source.control`), and an upstream error is reported as `502`
+
 ## [0.5.11] — 2026-12-30
 
 ### Added

@@ -259,7 +259,7 @@ Then enter `http://<host>:8123/start` and `http://<host>:8123/stop` as the Start
 
 ## Admin API (optional)
 
-A JSON management surface at `/api/admin/v1/…` for scripts and automation — manage backend sources, trigger a catalog sync, and manage model aliases without the browser UI.
+A JSON management surface at `/api/admin/v1/…` for scripts and automation — manage backend sources, trigger a catalog sync, manage model aliases, set **access grants** (users / teams / keys), and **start/stop sources** without the browser UI.
 
 **Auth:** it reuses your existing inference API keys — but only keys whose *owner is an active platform admin* are accepted. Normal user/team keys, orphaned keys, and disabled/expired keys are rejected (`403` / `401`). Send the key as `Authorization: Bearer <key>` or `x-api-key: <key>`. Every mutation is written to the audit log; a source's `control_token` is never returned by the API.
 
@@ -275,6 +275,16 @@ A JSON management surface at `/api/admin/v1/…` for scripts and automation — 
 | `POST /api/admin/v1/aliases` | Create an alias (`alias_id`, `target_model_id`, …) |
 | `PATCH /api/admin/v1/aliases/{alias_id}` | Update / rename an alias |
 | `DELETE /api/admin/v1/aliases/{alias_id}` | Delete an alias |
+| `GET  /api/admin/v1/users` | List users (id, username, admin flag, granted services) |
+| `GET  /api/admin/v1/teams` | List teams (id, name, granted services) |
+| `GET  /api/admin/v1/keys` | List API keys (id, label, owner, team, granted services) |
+| `GET  /api/admin/v1/users/{id}/grants` | Read a user's service grants + model allowlist |
+| `PUT  /api/admin/v1/users/{id}/grants` | Replace a user's `services` + `models` |
+| `GET  /api/admin/v1/teams/{id}/grants` | Read a team's grants |
+| `PUT  /api/admin/v1/teams/{id}/grants` | Replace a team's `services` + `models` |
+| `GET  /api/admin/v1/keys/{id}/grants` | Read a key's grants |
+| `PUT  /api/admin/v1/keys/{id}/grants` | Replace a key's `services` + `models` (clamped to the owner's ceiling) |
+| `POST /api/admin/v1/sources/{id}/control` | Start/stop a source — body `{"action": "start"}` or `{"action": "stop"}` |
 
 Example — add a source, then sync so its models become callable:
 
@@ -287,6 +297,27 @@ curl -sS -X POST "$BASE/sources" -H "Authorization: Bearer $KEY" \
   -d '{"name":"my-box","kind":"chat","address":"192.168.1.50:8080"}'
 
 curl -sS -X POST "$BASE/catalog/sync" -H "Authorization: Bearer $KEY"
+```
+
+Example — grant a freshly synced source to a user's key (find the target id first; key grants are clamped to the owner's access):
+
+```bash
+curl -sS "$BASE/users" -H "Authorization: Bearer $KEY"
+curl -sS "$BASE/keys"  -H "Authorization: Bearer $KEY"
+
+curl -sS -X PUT "$BASE/keys/7/grants" -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"services": ["chat", "my-box"], "models": []}'
+```
+
+A `PUT` replaces the whole grant set. Empty `models` = every enabled model of the granted services; empty `services` on a key inherits the owner's full access (the UI's "none checked = all from grant"). The same `GET`/`PUT …/{id}/grants` pair exists for `/users/{id}` and `/teams/{id}`.
+
+Example — start/stop a source that has start/stop URLs configured (see "Optional: source start/stop control" above):
+
+```bash
+curl -sS -X POST "$BASE/sources/3/control" -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" -d '{"action": "start"}'
+# → {"ok": true, "source": "my-box", "action": "start", "status": 200}
 ```
 
 Routes are served directly by the app: Traefik only sends `/v1` and `/s/` to the API nginx, so `/api/admin/…` never hits the inference auth hop.

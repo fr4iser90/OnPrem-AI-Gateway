@@ -239,3 +239,282 @@ def test_write_is_audited(admin_client):
     with dbmod.SessionLocal() as db:
         rows = db.query(AuditLog).filter(AuditLog.action == "admin_api.source.create").all()
     assert rows, "expected an admin_api.source.create audit row"
+
+
+# --- grant helpers ------------------------------------------------------------
+def _seed_user(username, *, admin=False, services=()):
+    from app.data.models import ServiceGrant
+
+    with dbmod.SessionLocal() as db:
+        u = WebUser(
+            username=username,
+            password_hash="x",
+            is_platform_admin=admin,
+            is_active=True,
+        )
+        db.add(u)
+        db.flush()
+        for s in services:
+            db.add(ServiceGrant(user_id=u.id, service=s))
+        db.commit()
+        return u.id
+
+
+def _add_source(client, name, kind="chat"):
+    r = client.post(
+        f"{PREFIX}/sources",
+        headers=_auth(),
+        json={"name": name, "kind": kind, "address": "127.0.0.1:9"},
+    )
+    assert r.status_code == 201, r.text
+    return r.json()["source"]["id"]
+
+
+# --- grant listings ------------------------------------------------------------
+def test_user_key_team_listings(admin_client):
+    _seed_user("listuser", services=["chat"])
+    r = admin_client.get(f"{PREFIX}/users", headers=_auth())
+    assert r.status_code == 200
+    users = {u["username"]: u for u in r.json()["users"]}
+    assert users["listuser"]["services"] == ["chat"]
+
+    r = admin_client.get(f"{PREFIX}/keys", headers=_auth())
+    assert r.status_code == 200
+    assert any(k["key_prefix"] for k in r.json()["keys"])  # wizard seed key
+
+    r = admin_client.get(f"{PREFIX}/teams", headers=_auth())
+    assert r.status_code == 200
+    assert "teams" in r.json()
+
+
+# --- user grants ---------------------------------------------------------------
+def test_user_grants_put_get_replace(admin_client):
+    _add_source(admin_client, "embedsrc", kind="embed")
+    uid = _seed_user("grantuser")
+
+    r = admin_client.get(f"{PREFIX}/users/{uid}/grants", headers=_auth())
+    assert r.status_code == 200
+    assert r.json()["services"] == []
+
+    r = admin_client.put(
+        f"{PREFIX}/users/{uid}/grants",
+        headers=_auth(),
+        json={"services": ["chat", "embedsrc"]},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["services"] == ["chat", "embedsrc"]
+
+    r = admin_client.get(f"{PREFIX}/users/{uid}/grants", headers=_auth())
+    assert r.json()["services"] == ["chat", "embedsrc"]
+
+    # PUT replaces the whole set
+    r = admin_client.put(
+        f"{PREFIX}/users/{uid}/grants", headers=_auth(), json={"services": ["chat"]}
+    )
+    assert r.json()["services"] == ["chat"]
+
+
+def test_user_grants_model_pairs(admin_client):
+    uid = _seed_user("modeluser")
+    r = admin_client.put(
+        f"{PREFIX}/users/{uid}/grants",
+        headers=_auth(),
+        json={"services": ["chat"], "models": [["chat", "m1"]]},
+    )
+    assert r.status_code == 200, r.text
+    r = admin_client.get(f"{PREFIX}/users/{uid}/grants", headers=_auth())
+    assert ["chat", "m1"] in r.json()["models"]
+
+
+def test_user_grants_unknown_source(admin_client):
+    uid = _seed_user("badsrc")
+    r = admin_client.put(
+        f"{PREFIX}/users/{uid}/grants", headers=_auth(), json={"services": ["nope"]}
+    )
+    assert r.status_code == 400
+
+
+def test_user_grants_platform_admin_rejected(admin_client):
+    r = admin_client.get(f"{PREFIX}/users", headers=_auth())
+    admin_id = next(u["id"] for u in r.json()["users"] if u["is_platform_admin"])
+    r = admin_client.put(
+        f"{PREFIX}/users/{admin_id}/grants", headers=_auth(), json={"services": ["chat"]}
+    )
+    assert r.status_code == 400
+
+
+def test_user_grants_not_found(admin_client):
+    assert (
+        admin_client.get(f"{PREFIX}/users/999999/grants", headers=_auth()).status_code
+        == 404
+    )
+    assert (
+        admin_client.put(
+            f"{PREFIX}/users/999999/grants", headers=_auth(), json={"services": []}
+        ).status_code
+        == 404
+    )
+
+
+# --- key grants (clamped to owner ceiling) -------------------------------------
+def test_key_grants_clamp_to_owner(admin_client):
+    from app.data.db import hash_api_key
+    from app.data.models import ApiKey
+
+    _add_source(admin_client, "embedsrc", kind="embed")
+    uid = _seed_user("limited", services=["chat"])  # owner ceiling = {chat}
+    with dbmod.SessionLocal() as db:
+        k = ApiKey(
+            label="lk",
+            key_hash=hash_api_key("gw_limited_key"),
+            key_prefix="gw_lim",
+            owner_user_id=uid,
+            is_active=True,
+        )
+        db.add(k)
+        db.commit()
+        kid = k.id
+
+    r = admin_client.put(
+        f"{PREFIX}/keys/{kid}/grants",
+        headers=_auth(),
+        json={"services": ["chat", "embedsrc"]},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["services"] == ["chat"]  # embedsrc clamped away (owner ceiling)
+
+    r = admin_client.get(f"{PREFIX}/keys/{kid}/grants", headers=_auth())
+    assert r.json()["services"] == ["chat"]
+
+
+def test_key_grants_not_found(admin_client):
+    assert (
+        admin_client.get(f"{PREFIX}/keys/999999/grants", headers=_auth()).status_code
+        == 404
+    )
+
+
+# --- team grants ---------------------------------------------------------------
+def test_team_grants_put_get(admin_client):
+    from app.data.models import Team
+
+    with dbmod.SessionLocal() as db:
+        t = Team(name="crew")
+        db.add(t)
+        db.commit()
+        tid = t.id
+
+    r = admin_client.put(
+        f"{PREFIX}/teams/{tid}/grants", headers=_auth(), json={"services": ["chat"]}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["services"] == ["chat"]
+    r = admin_client.get(f"{PREFIX}/teams/{tid}/grants", headers=_auth())
+    assert r.json()["services"] == ["chat"]
+
+
+def test_team_grants_not_found(admin_client):
+    assert (
+        admin_client.get(f"{PREFIX}/teams/999999/grants", headers=_auth()).status_code
+        == 404
+    )
+
+
+# --- source control ------------------------------------------------------------
+def test_control_validation(admin_client):
+    sid = _add_source(admin_client, "ctrlsrc")
+    # no URL configured -> 400
+    r = admin_client.post(
+        f"{PREFIX}/sources/{sid}/control", headers=_auth(), json={"action": "start"}
+    )
+    assert r.status_code == 400
+    # bad action -> 400
+    r = admin_client.post(
+        f"{PREFIX}/sources/{sid}/control", headers=_auth(), json={"action": "restart"}
+    )
+    assert r.status_code == 400
+    # not found -> 404
+    r = admin_client.post(
+        f"{PREFIX}/sources/999999/control", headers=_auth(), json={"action": "start"}
+    )
+    assert r.status_code == 404
+
+
+def test_control_success_sends_bearer_token(admin_client, monkeypatch):
+    sid = _add_source(admin_client, "ctrlrun")
+    admin_client.patch(
+        f"{PREFIX}/sources/{sid}",
+        headers=_auth(),
+        json={
+            "control_start_url": "http://h/start",
+            "control_stop_url": "http://h/stop",
+            "control_token": "sek",
+        },
+    )
+    captured: dict = {}
+
+    class _Resp:
+        status_code = 202
+
+    def _cap(url, **kw):
+        captured["url"] = url
+        captured["headers"] = kw.get("headers")
+        return _Resp()
+
+    monkeypatch.setattr("app.web.admin_api.httpx.post", _cap)
+    r = admin_client.post(
+        f"{PREFIX}/sources/{sid}/control", headers=_auth(), json={"action": "start"}
+    )
+    assert r.status_code == 200
+    assert r.json() == {
+        "ok": True,
+        "source": "ctrlrun",
+        "action": "start",
+        "status": 202,
+    }
+    assert captured["url"] == "http://h/start"
+    assert captured["headers"].get("Authorization") == "Bearer sek"
+
+
+def test_control_upstream_error_502(admin_client, monkeypatch):
+    import httpx as _hx
+
+    sid = _add_source(admin_client, "ctrlerr")
+    admin_client.patch(
+        f"{PREFIX}/sources/{sid}",
+        headers=_auth(),
+        json={"control_start_url": "http://h/start"},
+    )
+
+    def _boom(*a, **k):
+        raise _hx.HTTPError("boom")
+
+    monkeypatch.setattr("app.web.admin_api.httpx.post", _boom)
+    r = admin_client.post(
+        f"{PREFIX}/sources/{sid}/control", headers=_auth(), json={"action": "start"}
+    )
+    assert r.status_code == 502
+
+
+def test_control_is_audited(admin_client, monkeypatch):
+    sid = _add_source(admin_client, "ctrlaudit")
+    admin_client.patch(
+        f"{PREFIX}/sources/{sid}",
+        headers=_auth(),
+        json={"control_start_url": "http://h/start"},
+    )
+
+    class _Resp:
+        status_code = 200
+
+    monkeypatch.setattr("app.web.admin_api.httpx.post", lambda *a, **k: _Resp())
+    admin_client.post(
+        f"{PREFIX}/sources/{sid}/control", headers=_auth(), json={"action": "start"}
+    )
+    with dbmod.SessionLocal() as db:
+        rows = (
+            db.query(AuditLog)
+            .filter(AuditLog.action == "admin_api.source.control")
+            .all()
+        )
+    assert rows, "expected an admin_api.source.control audit row"

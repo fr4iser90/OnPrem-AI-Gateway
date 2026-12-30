@@ -18,13 +18,14 @@ from __future__ import annotations
 
 from typing import Annotated
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session, joinedload
 
 from ..audit import write_audit
 from ..config import API_STYLES, get_settings
-from ..crypto_util import encrypt_secret
+from ..crypto_util import decrypt_secret, encrypt_secret
 from ..data.backends import (
     clear_default_for_kind,
     delete_source,
@@ -32,6 +33,7 @@ from ..data.backends import (
     normalize_backend,
     normalize_hardware_label,
     rename_source,
+    source_names,
     upsert_source,
     validate_backend,
     validate_kind,
@@ -39,7 +41,14 @@ from ..data.backends import (
 )
 from ..data.catalog import load_api_key, sync_catalog_from_sources
 from ..data.db import get_db
-from ..data.models import ApiKey, BackendSource, ModelAlias, dt_is_past
+from ..data.models import (
+    ApiKey,
+    BackendSource,
+    ModelAlias,
+    Team,
+    WebUser,
+    dt_is_past,
+)
 from ..model_aliases import (
     candidate_model_ids,
     delete_alias,
@@ -134,6 +143,29 @@ def _alias_dict(row: ModelAlias) -> dict:
     }
 
 
+def _check_services(db: Session, services: list[str]) -> list[str]:
+    """Normalize + validate service names against the existing sources."""
+    names = set(source_names(db))
+    out: list[str] = []
+    for s in services:
+        s = (s or "").strip().lower()
+        if not s:
+            continue
+        if s not in names:
+            raise HTTPException(status_code=400, detail=f"Unknown source: '{s}'")
+        if s not in out:
+            out.append(s)
+    return out
+
+
+def _grant_payload(target) -> dict:
+    """Current service grants + model allowlist of a user/team/key row."""
+    return {
+        "services": sorted({g.service for g in target.service_grants}),
+        "models": [[m.service, m.model_name] for m in target.model_allowlists],
+    }
+
+
 # ---------------------------------------------------------------------------
 # Request bodies
 # ---------------------------------------------------------------------------
@@ -187,6 +219,24 @@ class AliasUpdate(BaseModel):
     sort_order: int | None = None
     hide_candidates: bool | None = None
     candidates: list[str] | None = None
+
+
+class GrantUpdate(BaseModel):
+    """Replace one grant target's service grants + model allowlist.
+
+    ``services`` are source names; ``models`` are ``[service, model]`` pairs.
+    Empty ``models`` = every enabled model of the granted services (the
+    "no allowlist rows" convention). Empty ``services`` on a *key* inherits the
+    owner's full access (matches the UI's "none checked = all from grant");
+    empty services on a user/team grant nothing.
+    """
+
+    services: list[str] = []
+    models: list[tuple[str, str]] = []
+
+
+class ControlAction(BaseModel):
+    action: str  # "start" | "stop"
 
 
 # ---------------------------------------------------------------------------
@@ -543,3 +593,308 @@ def admin_alias_delete(
     )
     db.commit()
     return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# Grant targets: users / teams / keys (read-only listings to find IDs)
+# ---------------------------------------------------------------------------
+@router.get("/users")
+def admin_user_list(
+    db: Annotated[Session, Depends(get_db)],
+    key: Annotated[ApiKey, Depends(require_admin_api_key)],
+):
+    rows = (
+        db.query(WebUser)
+        .options(joinedload(WebUser.service_grants))
+        .order_by(WebUser.username)
+        .all()
+    )
+    return {
+        "users": [
+            {
+                "id": u.id,
+                "username": u.username,
+                "is_platform_admin": u.is_platform_admin,
+                "is_active": u.is_active,
+                "services": sorted({g.service for g in u.service_grants}),
+            }
+            for u in rows
+        ]
+    }
+
+
+@router.get("/teams")
+def admin_team_list(
+    db: Annotated[Session, Depends(get_db)],
+    key: Annotated[ApiKey, Depends(require_admin_api_key)],
+):
+    rows = (
+        db.query(Team)
+        .options(joinedload(Team.service_grants))
+        .order_by(Team.name)
+        .all()
+    )
+    return {
+        "teams": [
+            {
+                "id": t.id,
+                "name": t.name,
+                "services": sorted({g.service for g in t.service_grants}),
+            }
+            for t in rows
+        ]
+    }
+
+
+@router.get("/keys")
+def admin_key_list(
+    db: Annotated[Session, Depends(get_db)],
+    key: Annotated[ApiKey, Depends(require_admin_api_key)],
+):
+    rows = (
+        db.query(ApiKey)
+        .options(joinedload(ApiKey.owner), joinedload(ApiKey.team))
+        .order_by(ApiKey.id)
+        .all()
+    )
+    return {
+        "keys": [
+            {
+                "id": k.id,
+                "label": k.label,
+                "key_prefix": k.key_prefix,
+                "owner": k.owner.username if k.owner else None,
+                "team": k.team.name if k.team else None,
+                "is_active": k.is_active,
+                "services": sorted({g.service for g in k.service_grants}),
+            }
+            for k in rows
+        ]
+    }
+
+
+# ---------------------------------------------------------------------------
+# Grants: service grants + model allowlists per user / team / key
+# ---------------------------------------------------------------------------
+@router.get("/users/{user_id}/grants")
+def admin_user_grants_get(
+    user_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    key: Annotated[ApiKey, Depends(require_admin_api_key)],
+):
+    u = db.get(WebUser, user_id)
+    if u is None:
+        raise HTTPException(status_code=404, detail="User not found.")
+    return {"id": u.id, "username": u.username, **_grant_payload(u)}
+
+
+@router.put("/users/{user_id}/grants")
+def admin_user_grants_put(
+    user_id: int,
+    body: GrantUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    key: Annotated[ApiKey, Depends(require_admin_api_key)],
+):
+    from ..data.grants import normalize_model_allowlist, sync_user_grants, sync_user_models
+
+    u = db.get(WebUser, user_id)
+    if u is None:
+        raise HTTPException(status_code=404, detail="User not found.")
+    if u.is_platform_admin:
+        raise HTTPException(
+            status_code=400,
+            detail="Platform admins have full access — their grants are not editable.",
+        )
+    services = _check_services(db, body.services)
+    models = normalize_model_allowlist(db, services, [tuple(m) for m in body.models])
+    sync_user_grants(db, u, services)
+    sync_user_models(db, u, models)
+    write_audit(
+        db,
+        actor=key.owner,
+        action="admin_api.grant.update",
+        entity_type="user",
+        entity_id=u.id,
+        detail=f"services={services} models={[list(m) for m in models]}",
+    )
+    db.commit()
+    return {
+        "ok": True,
+        "id": u.id,
+        "username": u.username,
+        "services": services,
+        "models": [list(m) for m in models],
+    }
+
+
+@router.get("/teams/{team_id}/grants")
+def admin_team_grants_get(
+    team_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    key: Annotated[ApiKey, Depends(require_admin_api_key)],
+):
+    t = db.get(Team, team_id)
+    if t is None:
+        raise HTTPException(status_code=404, detail="Team not found.")
+    return {"id": t.id, "name": t.name, **_grant_payload(t)}
+
+
+@router.put("/teams/{team_id}/grants")
+def admin_team_grants_put(
+    team_id: int,
+    body: GrantUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    key: Annotated[ApiKey, Depends(require_admin_api_key)],
+):
+    from ..data.grants import normalize_model_allowlist
+    from .shared import _sync_team_grants, _sync_team_models
+
+    t = db.get(Team, team_id)
+    if t is None:
+        raise HTTPException(status_code=404, detail="Team not found.")
+    services = _check_services(db, body.services)
+    models = normalize_model_allowlist(db, services, [tuple(m) for m in body.models])
+    _sync_team_grants(db, t, services)
+    _sync_team_models(db, t, models)
+    write_audit(
+        db,
+        actor=key.owner,
+        action="admin_api.grant.update",
+        entity_type="team",
+        entity_id=t.id,
+        detail=f"services={services} models={[list(m) for m in models]}",
+    )
+    db.commit()
+    return {
+        "ok": True,
+        "id": t.id,
+        "name": t.name,
+        "services": services,
+        "models": [list(m) for m in models],
+    }
+
+
+@router.get("/keys/{key_id}/grants")
+def admin_key_grants_get(
+    key_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    key: Annotated[ApiKey, Depends(require_admin_api_key)],
+):
+    k = db.get(ApiKey, key_id)
+    if k is None:
+        raise HTTPException(status_code=404, detail="API key not found.")
+    return {"id": k.id, "label": k.label, **_grant_payload(k)}
+
+
+@router.put("/keys/{key_id}/grants")
+def admin_key_grants_put(
+    key_id: int,
+    body: GrantUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    key: Annotated[ApiKey, Depends(require_admin_api_key)],
+):
+    from ..data.grants import (
+        ceiling_for_key,
+        clamp_models,
+        clamp_services,
+        normalize_model_allowlist,
+    )
+    from .shared import _sync_key_grants, _sync_key_models
+
+    k = db.get(ApiKey, key_id)
+    if k is None:
+        raise HTTPException(status_code=404, detail="API key not found.")
+    # A key can never exceed its owner's (or team's) ceiling — clamp like the UI.
+    ceil = ceiling_for_key(db, k)
+    services = clamp_services(_check_services(db, body.services), ceil, db)
+    models = clamp_models([tuple(m) for m in body.models], ceil)
+    models = normalize_model_allowlist(db, services, models)
+    _sync_key_grants(db, k, services)
+    _sync_key_models(db, k, models)
+    write_audit(
+        db,
+        actor=key.owner,
+        action="admin_api.grant.update",
+        entity_type="api_key",
+        entity_id=k.id,
+        detail=f"services={services} models={[list(m) for m in models]}",
+    )
+    db.commit()
+    return {
+        "ok": True,
+        "id": k.id,
+        "label": k.label,
+        "services": services,
+        "models": [list(m) for m in models],
+    }
+
+
+# ---------------------------------------------------------------------------
+# Source start/stop control (mirrors the web UI /services/{id}/control)
+# ---------------------------------------------------------------------------
+@router.post("/sources/{source_id}/control")
+def admin_source_control(
+    source_id: int,
+    body: ControlAction,
+    db: Annotated[Session, Depends(get_db)],
+    key: Annotated[ApiKey, Depends(require_admin_api_key)],
+):
+    """POST the configured start/stop endpoint of a source.
+
+    The gateway never interprets the response beyond the HTTP status — the
+    host-side controller does the actual work. Hard 10 s timeout, redirects are
+    not followed, and every attempt (success or failure) is audited.
+    """
+    action = (body.action or "").strip().lower()
+    src = db.get(BackendSource, source_id)
+    if src is None:
+        raise HTTPException(status_code=404, detail="Source not found.")
+    if action not in ("start", "stop"):
+        raise HTTPException(
+            status_code=400, detail="action must be 'start' or 'stop'."
+        )
+    url = (src.control_start_url if action == "start" else src.control_stop_url) or ""
+    if not url:
+        raise HTTPException(
+            status_code=400,
+            detail=f"No {action} endpoint configured for '{src.name}'.",
+        )
+
+    headers: dict[str, str] = {}
+    if src.control_token:
+        try:
+            token = decrypt_secret(src.control_token, get_settings().session_secret)
+        except ValueError as exc:
+            raise HTTPException(status_code=500, detail=f"Control token error: {exc}")
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+
+    try:
+        resp = httpx.post(url, timeout=10.0, follow_redirects=False, headers=headers)
+        status = resp.status_code
+    except httpx.HTTPError as exc:
+        write_audit(
+            db,
+            actor=key.owner,
+            action="admin_api.source.control",
+            entity_type="backend_source",
+            entity_id=src.id,
+            detail=f"{src.name} {action} -> error ({exc.__class__.__name__})",
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=502,
+            detail=f"Control call to '{src.name}' failed: {exc.__class__.__name__}",
+        )
+
+    ok = status < 300
+    write_audit(
+        db,
+        actor=key.owner,
+        action="admin_api.source.control",
+        entity_type="backend_source",
+        entity_id=src.id,
+        detail=f"{src.name} {action} -> HTTP {status}",
+    )
+    db.commit()
+    return {"ok": ok, "source": src.name, "action": action, "status": status}
