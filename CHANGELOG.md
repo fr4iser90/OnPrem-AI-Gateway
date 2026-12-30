@@ -5,6 +5,12 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Admin API** (`/api/admin/v1/…`): JSON management endpoints for scripts and automation — backend sources (list / create / update / delete), catalog sync, and model aliases, without the browser UI. Auth **reuses your existing inference API keys**, but only keys whose owner is an active platform admin are accepted (normal user/team keys and orphaned keys get `403`). Every mutation is audited (`admin_api.*`); the API never returns control tokens. Served directly by the app — Traefik only routes `/v1` and `/s/` to the API nginx, so `/api/admin/…` never hits the inference auth hop.
+
 ## [0.5.10] — 2026-12-30
 
 ### Added

@@ -17,6 +17,7 @@ from .web.session import Forbidden, RedirectToLogin, SetupWizardRequired, curren
 from .web.accounts import get_auth_settings, router as accounts_router
 from .web.routes import router as web_router
 from .web.ops import router as ops_router
+from .web.admin_api import router as admin_api_router
 from .image_route import router as image_router
 from .auto_route import auto_alias_list_entries
 from .model_aliases import alias_list_entries, apply_client_model_rewrites
@@ -288,7 +289,7 @@ def create_app() -> FastAPI:
                 await self.app(scope, receive, send)
                 return
             path = scope.get("path") or ""
-            if path.startswith("/static") or path.startswith("/v1/") or path.startswith("/legal") or path in _PW_ALLOW:
+            if path.startswith("/static") or path.startswith("/v1/") or path.startswith("/legal") or path.startswith("/api/admin/") or path in _PW_ALLOW:
                 await self.app(scope, receive, send)
                 return
             uid = (scope.get("session") or {}).get("user_id")
@@ -1978,6 +1979,7 @@ def create_app() -> FastAPI:
     app.include_router(ops_router)
     app.include_router(accounts_router)
     app.include_router(image_router)
+    app.include_router(admin_api_router)
     return app
 
 

@@ -257,6 +257,42 @@ Then enter `http://<host>:8123/start` and `http://<host>:8123/stop` as the Start
 
 ---
 
+## Admin API (optional)
+
+A JSON management surface at `/api/admin/v1/…` for scripts and automation — manage backend sources, trigger a catalog sync, and manage model aliases without the browser UI.
+
+**Auth:** it reuses your existing inference API keys — but only keys whose *owner is an active platform admin* are accepted. Normal user/team keys, orphaned keys, and disabled/expired keys are rejected (`403` / `401`). Send the key as `Authorization: Bearer <key>` or `x-api-key: <key>`. Every mutation is written to the audit log; a source's `control_token` is never returned by the API.
+
+| Method & path | What it does |
+| --- | --- |
+| `GET  /api/admin/v1/ping` | Auth check — returns the admin username |
+| `GET  /api/admin/v1/sources` | List all sources |
+| `POST /api/admin/v1/sources` | Create a source (`name`, `kind`, `address`, …) |
+| `PATCH /api/admin/v1/sources/{id}` | Update fields (address, control URLs/token, `disabled`, …) |
+| `DELETE /api/admin/v1/sources/{id}` | Delete a source |
+| `POST /api/admin/v1/catalog/sync` | Trigger a catalog sync |
+| `GET  /api/admin/v1/aliases` | List all model aliases |
+| `POST /api/admin/v1/aliases` | Create an alias (`alias_id`, `target_model_id`, …) |
+| `PATCH /api/admin/v1/aliases/{alias_id}` | Update / rename an alias |
+| `DELETE /api/admin/v1/aliases/{alias_id}` | Delete an alias |
+
+Example — add a source, then sync so its models become callable:
+
+```bash
+KEY="gw_your-admin-key"
+BASE="https://your-gateway.example/api/admin/v1"
+
+curl -sS -X POST "$BASE/sources" -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"my-box","kind":"chat","address":"192.168.1.50:8080"}'
+
+curl -sS -X POST "$BASE/catalog/sync" -H "Authorization: Bearer $KEY"
+```
+
+Routes are served directly by the app: Traefik only sends `/v1` and `/s/` to the API nginx, so `/api/admin/…` never hits the inference auth hop.
+
+---
+
 ## Project layout
 
 ```
