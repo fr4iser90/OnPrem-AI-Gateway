@@ -5,6 +5,16 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Copy buttons on the /keys client snippets**: the post-creation “Copy this key now” flash now gives each client snippet (curl, Cursor / OpenAI SDK, Claude Code / Anthropic) a one-click **Copy** button — the same clipboard copy that shipped with the /help examples in 0.5.13 (Clipboard API, with a select-the-text fallback for non-secure origins). The snippets keep their `select-all` click-to-select behaviour as a fallback
+
+### Changed
+
+- **/models marks models of deactivated (parked) sources**: when a service is deactivated in Services, its catalog rows stay listed (parked ≠ deleted) but now carry a `source parked` badge and are greyed out — so they can no longer be mistaken for routable models. Re-activating the source removes the marker right away. No routing or data change: parked-source models stay excluded from routing and from `GET /v1/models` exactly as before, and re-activating a source makes them usable again without touching individual models
+
 ## [0.5.13] — 2026-12-30
 
 ### Added

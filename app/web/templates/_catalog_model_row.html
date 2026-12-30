@@ -1,7 +1,9 @@
-    {# Expects: m, vl, observed, capacity, pool_model_weights_enabled, gpu_power_enabled, suggest_docs_url, format_param_count, format_bytes, format_slots_label #}
+    {# Expects: m, vl, observed, capacity, parked_sources, pool_model_weights_enabled, gpu_power_enabled, suggest_docs_url, format_param_count, format_bytes, format_slots_label #}
 {% set cap = capacity.get(m.source_name) if capacity is defined and capacity else none %}
 {% set source_down = cap is not none and (cap.state or '')|lower == 'down' %}
-<tr class="{% if vl %}catalog-row--pair{% endif %}{% if not m.enabled and m.disabled_by == 'sync' %} catalog-row--stale{% endif %}{% if source_down %} catalog-row--down{% endif %}">
+{% set parked_names = parked_sources if parked_sources is defined else none %}
+{% set source_parked = parked_names is not none and (m.source_name in parked_names or (vl is not none and vl.source_name in parked_names)) %}
+<tr class="{% if vl %}catalog-row--pair{% endif %}{% if not m.enabled and m.disabled_by == 'sync' %} catalog-row--stale{% endif %}{% if source_down %} catalog-row--down{% endif %}{% if source_parked %} catalog-row--parked{% endif %}">
   <td>
     <div class="catalog-on-stack">
       <label class="catalog-on-item" for="en-{{ m.id }}">
@@ -29,19 +31,21 @@
     {% endif %}
     <div class="muted hint-micro">
       <span class="badge">{{ m.source_name }}</span>
-      {% if not source_down and cap and cap.slots_total is not none %}
+      {% if not source_down and not source_parked and cap and cap.slots_total is not none %}
         · <span class="mono" title="Parallel slots for this source (shared by all its models)">{% if cap.slots_busy is not none %}{{ format_slots_label(cap.slots_busy, cap.slots_total) }}{% else %}slots {{ cap.slots_total }}{% endif %}</span>
       {% endif %}
       {% if not m.enabled and m.disabled_by == 'sync' %}<span class="badge off">sync-disabled</span>{% endif %}
       {% if not m.enabled and m.disabled_by == 'admin' %}<span class="badge off">admin-off</span>{% endif %}
-      {% if source_down %}
+      {% if source_parked %}
+        · <span class="badge off" title="Source deactivated in Services — row kept in catalog, but not routable and hidden from GET /v1/models until the source is re-activated">source parked</span>
+      {% elif source_down %}
         · <span class="badge off" title="Live probe: source unreachable — last sync may still say loaded">unavailable</span>
       {% elif m.upstream_status %}
         · {% if m.upstream_status == 'loaded' %}<span class="badge ok">loaded</span>
         {% elif m.upstream_status == 'unloaded' %}<span class="badge off">unloaded</span>
         {% else %}<span class="badge">{{ m.upstream_status }}</span>{% endif %}
       {% endif %}
-      {% if not source_down and vl and vl.upstream_status %}
+      {% if not source_down and not source_parked and vl and vl.upstream_status %}
         · VL
         {% if vl.upstream_status == 'loaded' %}<span class="badge ok">loaded</span>
         {% elif vl.upstream_status == 'unloaded' %}<span class="badge off">unloaded</span>

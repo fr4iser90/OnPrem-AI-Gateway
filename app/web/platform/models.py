@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from ...audit import write_audit
 from ...data.db import get_db
-from ...data.models import ModelAlias, WebUser
+from ...data.models import BackendSource, ModelAlias, WebUser
 from ..session import require_platform_admin
 from ..shared import templates, _gpu_power_enabled
 
@@ -72,6 +72,12 @@ def models_page(
     # Loaded badges: last Sync, overridden when fleet cache says source is down.
     # Capacity from cache only (background fleet worker seeds load_cache).
     rows = list_catalog(db)
+    # Parked sources keep their catalog rows (by design), so the page marks
+    # them instead of hiding them — otherwise they look routable.
+    parked_sources = {
+        s.name
+        for s in db.query(BackendSource).filter(BackendSource.disabled.is_(True))
+    }
     auth = get_auth_settings(db)
     auto_vl = bool(auth.auto_vl_routing)
     pool_weights = bool(auth.pool_model_weights_enabled)
@@ -105,6 +111,7 @@ def models_page(
             "user": user,
             "nav": "models",
             "rows": rows,
+            "parked_sources": parked_sources,
             "groups": groups,
             "observed": observed,
             "capacity": capacity,

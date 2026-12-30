@@ -43,19 +43,34 @@
   <p class="muted text-sm mt-half">Prefer model id <span class="mono">auto</span> (see <a href="/help">Help</a>).</p>
   <details class="mt-half">
     <summary>Client snippets</summary>
-    <p class="muted text-xs mt-half">curl</p>
-    <pre class="mono text-xs select-all">curl -s {{ api_base }}/chat/completions \
+    <div class="api-example mt-half">
+      <div class="api-example-head">
+        <p class="api-example-title">curl</p>
+        <button class="btn copy-btn" type="button" data-copy="#key-snip-curl">Copy</button>
+      </div>
+      <pre class="code-block select-all" id="key-snip-curl">curl -s {{ api_base }}/chat/completions \
   -H "Authorization: Bearer {{ flash_key }}" \
   -H "Content-Type: application/json" \
   -d '{"model":"auto","messages":[{"role":"user","content":"hi"}]}'</pre>
-    <p class="muted text-xs mt-half">Cursor / OpenAI SDK</p>
-    <pre class="mono text-xs select-all">baseURL: {{ api_base }}
+    </div>
+    <div class="api-example">
+      <div class="api-example-head">
+        <p class="api-example-title">Cursor / OpenAI SDK</p>
+        <button class="btn copy-btn" type="button" data-copy="#key-snip-sdk">Copy</button>
+      </div>
+      <pre class="code-block select-all" id="key-snip-sdk">baseURL: {{ api_base }}
 apiKey: {{ flash_key }}
 model: auto</pre>
-    <p class="muted text-xs mt-half">Claude Code / Anthropic</p>
-    <pre class="mono text-xs select-all">ANTHROPIC_BASE_URL={{ api_base | replace('/v1', '') }}
+    </div>
+    <div class="api-example">
+      <div class="api-example-head">
+        <p class="api-example-title">Claude Code / Anthropic</p>
+        <button class="btn copy-btn" type="button" data-copy="#key-snip-anthropic">Copy</button>
+      </div>
+      <pre class="code-block select-all" id="key-snip-anthropic">ANTHROPIC_BASE_URL={{ api_base | replace('/v1', '') }}
 ANTHROPIC_API_KEY={{ flash_key }}
 # model: auto  (via /v1/messages)</pre>
+    </div>
   </details>
   {% endif %}
 </div>
@@ -143,4 +158,5 @@ ANTHROPIC_API_KEY={{ flash_key }}
   </div>
 </div>
 <script src="/static/keys_edit.js?v={{ app_version }}"></script>
+<script src="/static/copy.js?v={{ app_version }}"></script>
 {% endblock %}

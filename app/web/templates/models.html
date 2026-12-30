@@ -55,6 +55,10 @@
     When the source’s live probe is <strong>down / unreachable</strong>, every model on that
     source shows <span class="badge off">unavailable</span> and is greyed out — not the stale
     loaded badge.
+    When a source is <strong>deactivated</strong> in <a href="/services">Services</a>, it is
+    parked: its models stay in the catalog with a
+    <span class="badge off">source parked</span> badge and are greyed out — not routable,
+    hidden from <span class="mono">GET /v1/models</span> — until the source is re-activated.
   </p>
 </details>
 {% if weight_status is defined and weight_status.ready and not pool_model_weights_enabled %}

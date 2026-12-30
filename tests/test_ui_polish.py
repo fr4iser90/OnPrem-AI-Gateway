@@ -124,6 +124,21 @@ def test_help_has_commented_service_examples(admin_client):
     assert "role = system | user | assistant" in text
 
 
+def test_keys_flash_snippets_have_copy_buttons(admin_client):
+    # Creating a key lands back on /keys with the "Copy this key now" flash and
+    # its Client snippets — each snippet now carries a copy button + the script.
+    resp = admin_client.post(
+        "/keys/new", data={"label": "copy-test"}, follow_redirects=True
+    )
+    assert resp.status_code == 200
+    text = resp.text
+    assert "Client snippets" in text
+    assert text.count("copy-btn") >= 3
+    assert 'data-copy="#key-snip-curl"' in text
+    assert 'id="key-snip-curl"' in text
+    assert "copy.js?v=" in text
+
+
 def test_static_assets_carry_version_query(admin_client):
     resp = admin_client.get("/keys")
     assert resp.status_code == 200

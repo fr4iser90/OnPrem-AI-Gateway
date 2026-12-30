@@ -159,6 +159,31 @@ def test_toggle_route_parks_and_unparks(admin_client):
         assert db.get(BackendSource, second).disabled is False
 
 
+def test_models_page_marks_parked_source_rows(admin_client):
+    from app.data import db as dbmod
+    from app.data.models import BackendSource
+
+    with dbmod.SessionLocal() as db:
+        _add_source(db, "lab", address="10.9.9.9:8080", disabled=True)
+        _add_catalog(db, "lab", "parked-model")
+
+    page = admin_client.get("/models")
+    assert page.status_code == 200
+    # The row stays listed (parked ≠ deleted) but is visibly marked.
+    assert "parked-model" in page.text
+    assert "catalog-row--parked" in page.text
+    assert "source parked" in page.text
+
+    # Unpark → marker gone, row still in the catalog.
+    with dbmod.SessionLocal() as db:
+        src = db.query(BackendSource).filter(BackendSource.name == "lab").first()
+        src.disabled = False
+        db.commit()
+    page2 = admin_client.get("/models")
+    assert "catalog-row--parked" not in page2.text
+    assert "parked-model" in page2.text
+
+
 def test_toggle_guard_keeps_last_active_source(admin_client):
     from app.data import db as dbmod
     from app.data.models import BackendSource

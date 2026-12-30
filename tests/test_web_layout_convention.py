@@ -327,6 +327,15 @@ def test_catalog_row_marks_unavailable_when_source_down():
     assert ".catalog-row--down" in css
 
 
+def test_catalog_row_marks_parked_source():
+    row = (TEMPLATES / "_catalog_model_row.html").read_text(encoding="utf-8")
+    assert "catalog-row--parked" in row
+    assert "source_parked" in row
+    assert "source parked" in row
+    css = STYLE.read_text(encoding="utf-8")
+    assert ".catalog-row--parked" in css
+
+
 def test_a11y_shell_contracts():
     base = (TEMPLATES / "base.html").read_text(encoding="utf-8")
     assert 'class="skip-link"' in base
