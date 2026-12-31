@@ -5,6 +5,12 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **`GET /v1/help` now lists the synthetic `auto*` aliases** (`auto`, `auto-quality`, `auto-long` from Settings → Routing) exactly like `GET /v1/models` does — previously the help document under-reported that alias family, and the chat example did not recommend `auto` even when it was available. Found by comparing the live `/v1/models` and `/v1/help` outputs; the builder now calls `auto_alias_list_entries` in addition to the DB alias list
+
 ## [0.5.16] — 2026-12-30
 
 ### Changed

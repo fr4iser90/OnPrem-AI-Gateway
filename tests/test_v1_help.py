@@ -122,6 +122,29 @@ def test_help_unrestricted_key_sees_all_capabilities(admin_client):
     assert HELP_KEY_PLAIN not in resp.text
 
 
+def test_help_includes_synthetic_auto_aliases(admin_client):
+    """The auto* family comes from AuthSettings slots, not the alias table —
+    /v1/help must list them exactly like /v1/models does."""
+    from app.data import db as dbmod
+    from app.web.accounts import get_auth_settings
+
+    with dbmod.SessionLocal() as db:
+        _seed_all_kinds(db)
+        auth = get_auth_settings(db)
+        auth.auto_model_default = "m-chat"
+        db.commit()
+        _make_key(db, label="help-auto", plain="gw_help_auto_key")
+
+    resp = admin_client.get("/v1/help", headers={"X-Api-Key": "gw_help_auto_key"})
+    assert resp.status_code == 200
+    caps = resp.json()["capabilities"]
+    assert "auto" in caps["chat"]["aliases"]
+    # With "auto" available, the example recommends it.
+    assert '"model":"auto"' in caps["chat"]["example"]
+    # The anthropic block mirrors the alias list too.
+    assert caps["anthropic"]["aliases"] == caps["chat"]["aliases"]
+
+
 def test_help_restricted_key_only_sees_granted_services(admin_client):
     from app.data import db as dbmod
     from app.data.models import ModelAllowlist, ServiceGrant

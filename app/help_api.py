@@ -13,11 +13,18 @@ from sqlalchemy.orm import Session
 
 
 def _alias_ids_for_key(db: Session, api_key) -> list[str]:
-    """Visible alias ids — same allow-union rules as GET /v1/models."""
+    """Visible alias ids — same allow-union rules as GET /v1/models.
+
+    Includes the synthetic auto* family (auto_alias_list_entries), which
+    /v1/models prepends to the DB aliases — missing it here would make the
+    help document under-report what the key may call.
+    """
+    from .auto_route import auto_alias_list_entries
     from .auth.check import _models_for_key, _services_for_key
     from .model_aliases import alias_list_entries
     from .web.accounts import get_auth_settings
 
+    auth = get_auth_settings(db)
     allowed_sources = _services_for_key(api_key, db)
     allow_union: set[str] | None = None
     restricted = False
@@ -31,13 +38,14 @@ def _alias_ids_for_key(db: Session, api_key) -> list[str]:
         allow_union = (allow_union or set()) | set(mset)
     if not restricted:
         allow_union = None
-    entries = alias_list_entries(
+    entries = auto_alias_list_entries(auth, db=db) + alias_list_entries(
         db,
         allow=allow_union,
         allowed_sources=allowed_sources if allowed_sources else None,
-        auth=get_auth_settings(db),
+        auth=auth,
     )
-    return [e["id"] for e in entries]
+    # Order-preserving dedup (auto* ids are reserved, but be robust anyway).
+    return list(dict.fromkeys(e["id"] for e in entries))
 
 
 def build_help_payload(db: Session, api_key, base_url: str) -> dict:
