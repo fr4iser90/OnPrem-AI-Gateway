@@ -43,13 +43,22 @@ def _seed_user_key(*, admin: bool, raw: str, username: str) -> None:
 
 
 # --- auth gate ---------------------------------------------------------------
-def test_ping_requires_key(gateway_client):
+# NOTE: these run on admin_client — an install with the API enabled (the
+# fixture flips the master switch on). A fresh install answers 403 instead;
+# that default is covered by test_fresh_install_admin_api_defaults_off.
+def test_fresh_install_admin_api_defaults_off(gateway_client):
     r = gateway_client.get(f"{PREFIX}/ping")
+    assert r.status_code == 403
+    assert "disabled" in r.json()["detail"].lower()
+
+
+def test_ping_requires_key(admin_client):
+    r = admin_client.get(f"{PREFIX}/ping")
     assert r.status_code == 401
 
 
-def test_ping_invalid_key(gateway_client):
-    r = gateway_client.get(f"{PREFIX}/ping", headers=_auth("gw_definitely_not_real"))
+def test_ping_invalid_key(admin_client):
+    r = admin_client.get(f"{PREFIX}/ping", headers=_auth("gw_definitely_not_real"))
     assert r.status_code == 401
 
 
@@ -518,3 +527,238 @@ def test_control_is_audited(admin_client, monkeypatch):
             .all()
         )
     assert rows, "expected an admin_api.source.control audit row"
+
+
+# --- user management + master switch (0.5.19) --------------------------------
+
+
+def test_user_create_minimal(admin_client):
+    r = admin_client.post(
+        f"{PREFIX}/users",
+        headers=_auth(),
+        json={
+            "email": "Newbie@Example.com",
+            "password": "long-enough-1",
+            "username": "newbie-api",
+        },
+    )
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["ok"] is True
+    assert body["welcome_email"] is None
+    u = body["user"]
+    assert u["email"] == "newbie@example.com"  # normalized
+    assert u["username"] == "newbie-api"
+    assert u["is_active"] is True
+    assert u["is_platform_admin"] is False
+    assert u["must_change_password"] is False
+    # Same as the UI: new non-admin users get the configured default grants.
+    from app.data.grants import configured_default_sources
+
+    with dbmod.SessionLocal() as db:
+        expected = sorted(configured_default_sources(db))
+    assert u["services"] == expected
+    # The password is stored hashed and verifiable — never echoed in plain.
+    from app.data.db import verify_password
+
+    with dbmod.SessionLocal() as db:
+        row = db.query(WebUser).filter(WebUser.username == "newbie-api").first()
+        assert row is not None
+        assert verify_password("long-enough-1", row.password_hash)
+        assert "long-enough-1" not in row.password_hash
+    # It shows up in the list endpoint.
+    r2 = admin_client.get(f"{PREFIX}/users", headers=_auth())
+    assert "newbie-api" in [x["username"] for x in r2.json()["users"]]
+
+
+def test_user_create_without_username_gets_pending_handle(admin_client):
+    r = admin_client.post(
+        f"{PREFIX}/users",
+        headers=_auth(),
+        json={"email": "pending-api@example.com", "password": "long-enough-2"},
+    )
+    assert r.status_code == 201, r.text
+    u = r.json()["user"]
+    assert u["must_change_password"] is True
+    assert u["email"] == "pending-api@example.com"
+
+
+def test_user_create_validation(admin_client):
+    # Password too short / missing email / invalid username → 400.
+    r = admin_client.post(
+        f"{PREFIX}/users",
+        headers=_auth(),
+        json={"email": "short-pw@example.com", "password": "kurz"},
+    )
+    assert r.status_code == 400
+    r = admin_client.post(
+        f"{PREFIX}/users",
+        headers=_auth(),
+        json={"email": "   ", "password": "long-enough-3"},
+    )
+    assert r.status_code == 400
+    r = admin_client.post(
+        f"{PREFIX}/users",
+        headers=_auth(),
+        json={
+            "email": "bad-name@example.com",
+            "password": "long-enough-4",
+            "username": "x@y",
+        },
+    )
+    assert r.status_code == 400
+    # Duplicate email / username → 409.
+    first = admin_client.post(
+        f"{PREFIX}/users",
+        headers=_auth(),
+        json={
+            "email": "dup-api@example.com",
+            "password": "long-enough-5",
+            "username": "dup-api",
+        },
+    )
+    assert first.status_code == 201, first.text
+    r = admin_client.post(
+        f"{PREFIX}/users",
+        headers=_auth(),
+        json={"email": "dup-api@example.com", "password": "long-enough-6"},
+    )
+    assert r.status_code == 409
+    r = admin_client.post(
+        f"{PREFIX}/users",
+        headers=_auth(),
+        json={
+            "email": "other-dup@example.com",
+            "password": "long-enough-7",
+            "username": "dup-api",
+        },
+    )
+    assert r.status_code == 409
+
+
+def test_user_create_welcome_mail_requires_smtp(admin_client):
+    r = admin_client.post(
+        f"{PREFIX}/users",
+        headers=_auth(),
+        json={
+            "email": "mailed-api@example.com",
+            "password": "long-enough-8",
+            "send_welcome_email": True,
+        },
+    )
+    assert r.status_code == 400
+    assert "SMTP" in r.json()["detail"]
+    # Fail before side effects: the account was NOT created.
+    with dbmod.SessionLocal() as db:
+        assert (
+            db.query(WebUser).filter(WebUser.email == "mailed-api@example.com").first()
+            is None
+        )
+
+
+def test_user_create_admin_flag(admin_client):
+    r = admin_client.post(
+        f"{PREFIX}/users",
+        headers=_auth(),
+        json={
+            "email": "admin2-api@example.com",
+            "password": "long-enough-9",
+            "username": "admin2-api",
+            "is_platform_admin": True,
+        },
+    )
+    assert r.status_code == 201, r.text
+    u = r.json()["user"]
+    assert u["is_platform_admin"] is True
+    # Admins have full access — no default grants are synced for them.
+    assert u["services"] == []
+
+
+def test_user_deactivate_and_reactivate(admin_client):
+    with dbmod.SessionLocal() as db:
+        u = WebUser(username="off-api", password_hash="not-a-real-hash", is_active=True)
+        db.add(u)
+        db.commit()
+        db.refresh(u)
+        uid = u.id
+    r = admin_client.patch(
+        f"{PREFIX}/users/{uid}", headers=_auth(), json={"is_active": False}
+    )
+    assert r.status_code == 200
+    assert r.json()["user"]["is_active"] is False
+    r = admin_client.patch(
+        f"{PREFIX}/users/{uid}", headers=_auth(), json={"is_active": True}
+    )
+    assert r.status_code == 200
+    assert r.json()["user"]["is_active"] is True
+    # Unknown user / nothing to update.
+    r = admin_client.patch(
+        f"{PREFIX}/users/999999", headers=_auth(), json={"is_active": False}
+    )
+    assert r.status_code == 404
+    r = admin_client.patch(f"{PREFIX}/users/{uid}", headers=_auth(), json={})
+    assert r.status_code == 400
+
+
+def test_user_deactivate_self_rejected(admin_client):
+    from tests.constants import BOOTSTRAP_USER
+
+    with dbmod.SessionLocal() as db:
+        aid = db.query(WebUser).filter(WebUser.username == BOOTSTRAP_USER).first().id
+    r = admin_client.patch(
+        f"{PREFIX}/users/{aid}", headers=_auth(), json={"is_active": False}
+    )
+    assert r.status_code == 400
+    assert "own account" in r.json()["detail"]
+
+
+def test_deactivated_admin_loses_api_access(admin_client):
+    _seed_user_key(admin=True, raw="gw_admin2_key", username="admin2-off")
+    with dbmod.SessionLocal() as db:
+        uid = db.query(WebUser).filter(WebUser.username == "admin2-off").first().id
+    assert (
+        admin_client.get(f"{PREFIX}/ping", headers=_auth("gw_admin2_key")).status_code
+        == 200
+    )
+    r = admin_client.patch(
+        f"{PREFIX}/users/{uid}", headers=_auth(), json={"is_active": False}
+    )
+    assert r.status_code == 200
+    # The owner must be active — their key loses admin-API access at once.
+    assert (
+        admin_client.get(f"{PREFIX}/ping", headers=_auth("gw_admin2_key")).status_code
+        == 403
+    )
+
+
+def test_admin_api_master_switch(admin_client):
+    from app.web.accounts import get_auth_settings
+
+    with dbmod.SessionLocal() as db:
+        get_auth_settings(db).admin_api_enabled = False
+        db.commit()
+    # Every route is rejected — even ping, even with a valid admin key,
+    # and even without any key (the switch answers before the auth gate).
+    for method, path in (
+        ("get", "/ping"),
+        ("get", "/sources"),
+        ("get", "/users"),
+        ("get", "/keys"),
+        ("get", "/aliases"),
+        ("get", "/teams"),
+        ("post", "/sources"),
+    ):
+        call = getattr(admin_client, method)
+        kwargs = {"headers": _auth()}
+        if method == "post":
+            kwargs["json"] = {}
+        r = call(f"{PREFIX}{path}", **kwargs)
+        assert r.status_code == 403, path
+        assert "disabled" in r.json()["detail"].lower()
+    r = admin_client.get(f"{PREFIX}/ping")
+    assert r.status_code == 403
+    # Back on → everything works again.
+    with dbmod.SessionLocal() as db:
+        get_auth_settings(db).admin_api_enabled = True
+        db.commit()
+    assert admin_client.get(f"{PREFIX}/ping", headers=_auth()).status_code == 200

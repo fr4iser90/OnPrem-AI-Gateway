@@ -588,6 +588,10 @@ class AuthSettings(Base):
     operator_address: Mapped[str] = mapped_column(Text, default="")
     operator_email: Mapped[str] = mapped_column(String(255), default="support@fr4iser.com")
     operator_phone: Mapped[str] = mapped_column(String(64), default="")
+    # Master switch for /api/admin/v1 (Settings → Access). Fresh installs
+    # start off; the SQLite migration backfills existing rows with 1 so
+    # established automation keeps working after an upgrade.
+    admin_api_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class PasswordResetToken(Base):

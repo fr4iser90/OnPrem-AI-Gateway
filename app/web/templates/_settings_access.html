@@ -60,6 +60,17 @@
       <label>Max keys per user</label>
       <input type="number" name="max_keys_per_user" min="0" max="100" value="{{ auth.max_keys_per_user if auth.max_keys_per_user is not none else 3 }}">
     </div>
+
+    <h3 class="section-label">Admin API</h3>
+    <p class="muted mt-0">
+      Headless management under <span class="mono">/api/admin/v1</span> for scripts and
+      automation. Off: every admin route is rejected with 403 — a kill switch for installs
+      that never use it. Only keys whose owner is an active platform admin work, and every
+      change is written to the audit log.
+    </p>
+    <div class="checkboxes checkboxes-block">
+      <label><input type="checkbox" name="admin_api_enabled" {% if auth.admin_api_enabled %}checked{% endif %}> Enable Admin API</label>
+    </div>
     <button class="primary" type="submit">Save access &amp; registration</button>
   </form>
 </section>

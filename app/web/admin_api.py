@@ -16,6 +16,7 @@ manage the gateway without the browser UI.
 
 from __future__ import annotations
 
+import secrets
 from typing import Annotated
 
 import httpx
@@ -40,7 +41,7 @@ from ..data.backends import (
     validate_source_name,
 )
 from ..data.catalog import load_api_key, sync_catalog_from_sources
-from ..data.db import get_db
+from ..data.db import get_db, hash_password
 from ..data.models import (
     ApiKey,
     BackendSource,
@@ -57,7 +58,22 @@ from ..model_aliases import (
     upsert_alias,
 )
 
-router = APIRouter(prefix="/api/admin/v1")
+def _require_api_enabled(db: Annotated[Session, Depends(get_db)]) -> None:
+    """Master switch (Settings → Access): off → every admin route is rejected.
+
+    Runs before the key gate, so a disabled API answers 403 even without a
+    key — a real kill switch for installs that never use the API.
+    """
+    from .accounts import get_auth_settings
+
+    if not get_auth_settings(db).admin_api_enabled:
+        raise HTTPException(
+            status_code=403,
+            detail="Admin API is disabled — enable it under Settings → Access.",
+        )
+
+
+router = APIRouter(prefix="/api/admin/v1", dependencies=[Depends(_require_api_enabled)])
 
 
 # ---------------------------------------------------------------------------
@@ -166,6 +182,18 @@ def _grant_payload(target) -> dict:
     }
 
 
+def _user_dict(u: WebUser) -> dict:
+    return {
+        "id": u.id,
+        "username": u.username,
+        "email": u.email,
+        "is_platform_admin": u.is_platform_admin,
+        "is_active": u.is_active,
+        "must_change_password": u.must_change_password,
+        "services": sorted({g.service for g in u.service_grants}),
+    }
+
+
 # ---------------------------------------------------------------------------
 # Request bodies
 # ---------------------------------------------------------------------------
@@ -237,6 +265,19 @@ class GrantUpdate(BaseModel):
 
 class ControlAction(BaseModel):
     action: str  # "start" | "stop"
+
+
+class UserCreate(BaseModel):
+    email: str
+    password: str
+    username: str | None = None
+    is_platform_admin: bool = False
+    send_welcome_email: bool = False
+    welcome_note: str = ""
+
+
+class UserUpdate(BaseModel):
+    is_active: bool | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -593,6 +634,164 @@ def admin_alias_delete(
     )
     db.commit()
     return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# Users: create + activate/deactivate
+# (password reset and hard delete deliberately stay UI-only)
+# ---------------------------------------------------------------------------
+@router.post("/users", status_code=201)
+def admin_user_create(
+    body: UserCreate,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    key: Annotated[ApiKey, Depends(require_admin_api_key)],
+):
+    """Create a user — same rules as the UI's /users/new form.
+
+    Email is required (it is the login; password reset works on it); the
+    username is optional and gets a pending handle until first login. New
+    non-admin users receive the configured default source grants, exactly
+    like the UI. ``send_welcome_email`` reuses the SMTP welcome flow and is
+    validated BEFORE anything is created — without SMTP the call fails with
+    400 and no half-created account is left behind.
+    """
+    from ..data.grants import configured_default_sources, sync_user_grants
+    from ..mailer import MailError, get_smtp, send_mail, smtp_ready
+    from .accounts import (
+        pending_username_for_id,
+        user_display_name,
+        validate_username,
+    )
+    from .platform.users import _welcome_mail_body
+    from .shared import _teams_on, api_base_for_ui
+
+    email_n = (body.email or "").strip().lower()
+    password = body.password or ""
+    username_raw = (body.username or "").strip()
+    if not email_n:
+        raise HTTPException(
+            status_code=400, detail="email is required (login + password reset)."
+        )
+    if len(password) < 8:
+        raise HTTPException(
+            status_code=400, detail="password must be at least 8 characters."
+        )
+    if db.query(WebUser).filter(WebUser.email == email_n).first():
+        raise HTTPException(
+            status_code=409, detail=f"Email '{email_n}' already exists."
+        )
+    if username_raw:
+        err = validate_username(username_raw)
+        if err:
+            raise HTTPException(status_code=400, detail=err)
+        if db.query(WebUser).filter(WebUser.username == username_raw).first():
+            raise HTTPException(
+                status_code=409, detail=f"Username '{username_raw}' already exists."
+            )
+    if body.send_welcome_email and not smtp_ready(get_smtp(db)):
+        raise HTTPException(
+            status_code=400,
+            detail="SMTP is not configured — cannot send the welcome email.",
+        )
+    must_change = not username_raw
+
+    target = WebUser(
+        username=username_raw or f"pending-tmp-{secrets.token_hex(8)}",
+        email=email_n,
+        password_hash=hash_password(password),
+        is_active=True,
+        is_platform_admin=bool(body.is_platform_admin),
+        must_change_password=must_change,
+    )
+    db.add(target)
+    db.flush()
+    if not username_raw:
+        target.username = pending_username_for_id(target.id)
+    if not target.is_platform_admin and not _teams_on(db):
+        sync_user_grants(db, target, configured_default_sources(db))
+    write_audit(
+        db,
+        actor=key.owner,
+        action="admin_api.user.create",
+        entity_type="user",
+        entity_id=target.id,
+        detail=user_display_name(target),
+    )
+    db.commit()
+
+    mail_state: str | None = None
+    if body.send_welcome_email:
+        cfg = get_smtp(db)
+        public = (cfg.public_base_url if cfg else "") or str(request.base_url)
+        base = public.rstrip("/")
+        try:
+            send_mail(
+                db,
+                to_email=email_n,
+                subject="Your OnPrem AI Gateway account",
+                body_text=_welcome_mail_body(
+                    target=target,
+                    email=email_n,
+                    password=password,
+                    login_url=f"{base}/login",
+                    keys_url=f"{base}/keys",
+                    api_base=api_base_for_ui(request, db),
+                    must_change_password=must_change,
+                    personal_note=(body.welcome_note or "").strip()[:2000],
+                ),
+            )
+            write_audit(
+                db,
+                actor=key.owner,
+                action="admin_api.user.welcome_mail",
+                entity_type="user",
+                entity_id=target.id,
+                detail=email_n,
+            )
+            mail_state = "sent"
+        except MailError as exc:
+            mail_state = f"failed: {exc}"
+        db.commit()
+    return {"ok": True, "user": _user_dict(target), "welcome_email": mail_state}
+
+
+@router.patch("/users/{user_id}")
+def admin_user_update(
+    user_id: int,
+    body: UserUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    key: Annotated[ApiKey, Depends(require_admin_api_key)],
+):
+    """Activate / deactivate a user — deactivation instead of deletion.
+
+    A deactivated user cannot log in and their keys lose admin-API access
+    (the owner must be active). Deactivating your own account is rejected so
+    an admin cannot lock themselves out.
+    """
+    u = db.get(WebUser, user_id)
+    if u is None:
+        raise HTTPException(status_code=404, detail="User not found.")
+    data = body.model_dump(exclude_unset=True)
+    if "is_active" not in data:
+        raise HTTPException(
+            status_code=400, detail="Nothing to update — send 'is_active'."
+        )
+    if not data["is_active"] and key.owner is not None and key.owner.id == u.id:
+        raise HTTPException(
+            status_code=400, detail="You cannot deactivate your own account."
+        )
+    u.is_active = bool(data["is_active"])
+    write_audit(
+        db,
+        actor=key.owner,
+        action="admin_api.user.update",
+        entity_type="user",
+        entity_id=u.id,
+        detail=f"{u.username} is_active={u.is_active}",
+    )
+    db.commit()
+    return {"ok": True, "user": _user_dict(u)}
 
 
 # ---------------------------------------------------------------------------

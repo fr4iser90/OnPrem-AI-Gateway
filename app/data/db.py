@@ -152,6 +152,9 @@ def _ensure_columns(eng) -> None:
             ("operator_address", "TEXT DEFAULT ''"),
             ("operator_email", "VARCHAR(255) DEFAULT 'support@fr4iser.com'"),
             ("operator_phone", "VARCHAR(64) DEFAULT ''"),
+            # Existing installs keep the API on (an upgrade must not break
+            # automation); fresh installs get the model default (off).
+            ("admin_api_enabled", "BOOLEAN DEFAULT 1"),
         ],
         "audit_logs": [
             ("prev_hash", "VARCHAR(64) DEFAULT ''"),

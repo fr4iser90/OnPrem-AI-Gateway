@@ -231,11 +231,13 @@ def settings_access_save(
     teams_enabled: str = Form(""),
     default_team_id: str = Form(""),
     max_keys_per_user: str = Form("3"),
+    admin_api_enabled: str = Form(""),
 ):
     from ..accounts import get_auth_settings
 
     auth = get_auth_settings(db)
     auth.allow_self_registration = allow_self_registration == "on"
+    auth.admin_api_enabled = admin_api_enabled == "on"
     auth.require_email = True
     auth.teams_enabled = teams_enabled == "on"
     try:
@@ -254,7 +256,7 @@ def settings_access_save(
         action="settings.access",
         entity_type="auth_settings",
         entity_id=auth.id,
-        detail=f"register={auth.allow_self_registration} teams={auth.teams_enabled} max_keys={auth.max_keys_per_user}",
+        detail=f"register={auth.allow_self_registration} teams={auth.teams_enabled} max_keys={auth.max_keys_per_user} admin_api={auth.admin_api_enabled}",
     )
     db.commit()
     return _settings_redirect(request, "access", "Access & registration saved.")

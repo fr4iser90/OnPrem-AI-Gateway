@@ -76,6 +76,7 @@ def admin_client(gateway_client):
     from app.data.backends import upsert_source
     from app.data.db import hash_api_key
     from app.data.models import ApiKey, WebUser
+    from app.web.accounts import get_auth_settings
 
     with dbmod.SessionLocal() as db:
         upsert_source(db, name="chat", kind="chat", address="127.0.0.1:9", is_default=True)
@@ -89,6 +90,9 @@ def admin_client(gateway_client):
                 is_active=True,
             )
         )
+        # The Admin API is opt-in on fresh installs; the fixture represents an
+        # established install that has it enabled (upgrades migrate to on).
+        get_auth_settings(db).admin_api_enabled = True
         db.commit()
 
     resp = gateway_client.post(
