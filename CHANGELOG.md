@@ -5,6 +5,12 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.18] — 2026-12-31
+
+### Changed
+
+- **`GET /v1/help`: the `anthropic` capability now advertises both accepted auth forms** — next to the canonical `headers` block (`x-api-key`) it carries a `headers_bearer` block (`Authorization: Bearer YOUR_KEY`, plus the same `anthropic-version` and `Content-Type` headers), and the note states that either form works. Bearer was already accepted on `POST /v1/messages` (the proxy forwards `Authorization` and `X-Api-Key`, and the app accepts either) — the help document simply did not show the alternative
+
 ## [0.5.17] — 2026-12-31
 
 ### Fixed
@@ -224,6 +230,7 @@ First tagged release. Early production: API and UI are usable; contracts may sti
 - Owner/user labels show email when username is still `pending-*`
 - Large JSON body model extraction for clients that send big chat payloads
 
+[0.5.18]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.18
 [0.5.17]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.17
 [0.5.16]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.16
 [0.5.15]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.15
