@@ -74,16 +74,23 @@ def test_default_source_for_kind_skips_disabled(gateway_client):
 
 
 def test_probe_all_skips_disabled(gateway_client):
+    from app.data.backends import upsert_source
     from app.data.probe import probe_all
 
     with _session() as db:
+        # Seed the active source explicitly — never rely on the env
+        # first-boot seeding: dev shells export *_SOURCE (the seed then
+        # creates a "chat" source), CI does not, and gateway_client seeds
+        # nothing itself.
+        upsert_source(db, name="chat", kind="chat", address="127.0.0.1:9")
+        db.commit()
         # 127.0.0.1:1 refuses instantly — a probe attempt would be obvious.
         _add_source(db, "parked-box", address="127.0.0.1:1", disabled=True)
         statuses = probe_all(db)
 
     names = {s.service for s in statuses}
     assert "parked-box" not in names
-    # The fixture's active source is still probed.
+    # The active source is still probed.
     assert "chat" in names
 
 
