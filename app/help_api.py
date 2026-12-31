@@ -58,10 +58,14 @@ def build_help_payload(db: Session, api_key, base_url: str) -> dict:
     rows = models_visible_for_key(db, api_key, kinds=frozenset(MODEL_CHECK_KINDS))
     hidden = hidden_catalog_ids(db)
     by_kind: dict[str, list[str]] = {}
+    notes_by_kind: dict[str, dict[str, str]] = {}
     for r in rows:
         if r.model_id in hidden:
             continue
         by_kind.setdefault(r.kind, []).append(r.model_id)
+        note = (r.short_note or "").strip()
+        if note:
+            notes_by_kind.setdefault(r.kind, {})[r.model_id] = note
     for ids in by_kind.values():
         ids.sort()
 
@@ -235,6 +239,15 @@ def build_help_payload(db: Session, api_key, base_url: str) -> dict:
                 f'  -d \'{{"model":"{image_models[0]}","prompt":"a red fox in snow","size":"1024x1024","n":1}}\''
             ),
         }
+
+    # Admin catalog notes surface as descriptions — the same text
+    # /v1/models sends per model — so clients and agents learn what really
+    # runs behind an id (model name, quantization, …). The anthropic block
+    # mirrors chat like everything else.
+    for name, cap in caps.items():
+        notes = notes_by_kind.get("chat" if name == "anthropic" else name)
+        if notes:
+            cap["descriptions"] = notes
 
     return {
         "gateway": {

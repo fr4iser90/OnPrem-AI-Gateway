@@ -762,3 +762,69 @@ def test_admin_api_master_switch(admin_client):
         get_auth_settings(db).admin_api_enabled = True
         db.commit()
     assert admin_client.get(f"{PREFIX}/ping", headers=_auth()).status_code == 200
+
+
+# --- catalog notes (0.5.20) ---------------------------------------------------
+
+
+def test_catalog_note_patch(admin_client):
+    from app.data.models import CatalogModel
+
+    with dbmod.SessionLocal() as db:
+        db.add(BackendSource(name="notesrc", kind="chat", address="127.0.0.1:9"))
+        db.add(
+            CatalogModel(
+                source_name="notesrc", model_id="note-model", kind="chat", enabled=True
+            )
+        )
+        db.commit()
+
+    r = admin_client.patch(
+        f"{PREFIX}/catalog/models",
+        headers=_auth(),
+        json={
+            "source_name": "notesrc",
+            "model_id": "note-model",
+            "short_note": "Real model name, quantization",
+        },
+    )
+    assert r.status_code == 200
+    assert r.json()["short_note"] == "Real model name, quantization"
+    with dbmod.SessionLocal() as db:
+        row = (
+            db.query(CatalogModel)
+            .filter(CatalogModel.model_id == "note-model")
+            .first()
+        )
+        assert row.short_note == "Real model name, quantization"
+        audits = (
+            db.query(AuditLog)
+            .filter(AuditLog.action == "admin_api.catalog.note")
+            .all()
+        )
+        assert audits, "expected an admin_api.catalog.note audit row"
+
+    # Unknown row → 404; empty note clears.
+    r = admin_client.patch(
+        f"{PREFIX}/catalog/models",
+        headers=_auth(),
+        json={"source_name": "notesrc", "model_id": "nope"},
+    )
+    assert r.status_code == 404
+    r = admin_client.patch(
+        f"{PREFIX}/catalog/models",
+        headers=_auth(),
+        json={"source_name": "notesrc", "model_id": "note-model", "short_note": ""},
+    )
+    assert r.status_code == 200
+    assert r.json()["short_note"] == ""
+
+
+def test_catalog_note_patch_non_admin(admin_client):
+    _seed_user_key(admin=False, raw="gw_normie_notes", username="normie-notes")
+    r = admin_client.patch(
+        f"{PREFIX}/catalog/models",
+        headers=_auth("gw_normie_notes"),
+        json={"source_name": "x", "model_id": "y", "short_note": "z"},
+    )
+    assert r.status_code == 403

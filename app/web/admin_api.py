@@ -40,7 +40,7 @@ from ..data.backends import (
     validate_kind,
     validate_source_name,
 )
-from ..data.catalog import load_api_key, sync_catalog_from_sources
+from ..data.catalog import get_catalog_entry, load_api_key, sync_catalog_from_sources
 from ..data.db import get_db, hash_password
 from ..data.models import (
     ApiKey,
@@ -280,6 +280,12 @@ class UserUpdate(BaseModel):
     is_active: bool | None = None
 
 
+class CatalogNoteUpdate(BaseModel):
+    source_name: str
+    model_id: str
+    short_note: str = ""
+
+
 # ---------------------------------------------------------------------------
 # Health / auth probe
 # ---------------------------------------------------------------------------
@@ -498,6 +504,46 @@ def admin_catalog_sync(
     db.commit()
     _kick()
     return {"ok": True, "stats": stats}
+
+
+@router.patch("/catalog/models")
+def admin_catalog_note_update(
+    body: CatalogNoteUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    key: Annotated[ApiKey, Depends(require_admin_api_key)],
+):
+    """Set (or clear) the admin note of one catalog model.
+
+    The note is what /v1/models sends as ``description`` and what /v1/help
+    lists under ``descriptions`` — the right place for model-centric facts
+    clients should know (the real model behind a placeholder id, the
+    quantization, …). Every key holder can read it: keep it free of host
+    names and addresses. An empty string clears the note.
+    """
+    row = get_catalog_entry(
+        db, (body.source_name or "").strip(), (body.model_id or "").strip()
+    )
+    if row is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Catalog model not found — run a catalog sync first.",
+        )
+    row.short_note = (body.short_note or "").strip()[:512]
+    write_audit(
+        db,
+        actor=key.owner,
+        action="admin_api.catalog.note",
+        entity_type="catalog_models",
+        entity_id=row.id,
+        detail=f"{row.source_name}/{row.model_id} note={row.short_note[:80]!r}",
+    )
+    db.commit()
+    return {
+        "ok": True,
+        "source": row.source_name,
+        "model_id": row.model_id,
+        "short_note": row.short_note,
+    }
 
 
 # ---------------------------------------------------------------------------

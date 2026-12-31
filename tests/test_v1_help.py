@@ -52,15 +52,23 @@ def _seed_all_kinds(db):
         ("imgbox", "image"),
     ):
         db.add(BackendSource(name=name, kind=kind, address="10.1.2.3:8080"))
-    for source, kind, model in (
-        ("chat", "chat", "m-chat"),
-        ("emb", "embed", "m-embed"),
-        ("ext", "extractor", "m-extract"),
-        ("sttbox", "stt", "m-stt"),
-        ("ttsbox", "tts", "de_DE-kerstin-low"),
-        ("imgbox", "image", "m-image"),
+    for source, kind, model, note in (
+        ("chat", "chat", "m-chat", "chat note"),
+        ("emb", "embed", "m-embed", ""),
+        ("ext", "extractor", "m-extract", ""),
+        ("sttbox", "stt", "m-stt", ""),
+        ("ttsbox", "tts", "de_DE-kerstin-low", ""),
+        ("imgbox", "image", "m-image", "image note"),
     ):
-        db.add(CatalogModel(source_name=source, model_id=model, kind=kind, enabled=True))
+        db.add(
+            CatalogModel(
+                source_name=source,
+                model_id=model,
+                kind=kind,
+                enabled=True,
+                short_note=note,
+            )
+        )
     db.add(
         ModelAlias(
             alias_id="auto",
@@ -101,6 +109,11 @@ def test_help_unrestricted_key_sees_all_capabilities(admin_client):
     assert caps["anthropic"]["headers"]["x-api-key"] == "YOUR_KEY"
     assert caps["anthropic"]["headers_bearer"]["Authorization"] == "Bearer YOUR_KEY"
     assert "Bearer" in caps["anthropic"]["note"]
+    # Admin catalog notes surface as descriptions (the /v1/models text).
+    assert caps["chat"]["descriptions"] == {"m-chat": "chat note"}
+    assert caps["anthropic"]["descriptions"] == {"m-chat": "chat note"}
+    assert caps["image"]["descriptions"] == {"m-image": "image note"}
+    assert "descriptions" not in caps["embed"]  # no note → key omitted
     assert caps["embed"]["models"] == ["m-embed"]
     assert caps["extractor"]["models"] == ["m-extract"]
     assert caps["stt"]["models"] == ["m-stt"]
