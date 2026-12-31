@@ -98,10 +98,16 @@ def build_help_payload(db: Session, api_key, base_url: str) -> dict:
             "aliases": alias_ids,
             "note": (
                 "Anthropic Messages dialect (Claude Code compatible) — translated "
-                "to chat upstream; same models and aliases as chat."
+                "to chat upstream; same models and aliases as chat. Authenticate "
+                "with x-api-key or Authorization: Bearer — either one works."
             ),
             "headers": {
                 "x-api-key": "YOUR_KEY",
+                "anthropic-version": "2023-06-01",
+                "Content-Type": "application/json",
+            },
+            "headers_bearer": {
+                "Authorization": "Bearer YOUR_KEY",
                 "anthropic-version": "2023-06-01",
                 "Content-Type": "application/json",
             },

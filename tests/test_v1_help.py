@@ -97,6 +97,10 @@ def test_help_unrestricted_key_sees_all_capabilities(admin_client):
     # The Anthropic block mirrors the chat model list (one-stop for agents).
     assert caps["anthropic"]["models"] == caps["chat"]["models"]
     assert caps["anthropic"]["aliases"] == caps["chat"]["aliases"]
+    # Both accepted auth forms are advertised next to each other.
+    assert caps["anthropic"]["headers"]["x-api-key"] == "YOUR_KEY"
+    assert caps["anthropic"]["headers_bearer"]["Authorization"] == "Bearer YOUR_KEY"
+    assert "Bearer" in caps["anthropic"]["note"]
     assert caps["embed"]["models"] == ["m-embed"]
     assert caps["extractor"]["models"] == ["m-extract"]
     assert caps["stt"]["models"] == ["m-stt"]
