@@ -1,6 +1,6 @@
 # OnPrem AI Gateway
 
-**Version:** [0.5.19](CHANGELOG.md) · early production (`0.x` — APIs and UX may still change)
+**Version:** [0.5.20](CHANGELOG.md) · early production (`0.x` — APIs and UX may still change)
 
 One front door for your **local** AI servers: chat, embeddings, image generation, speech-to-text, and text-to-speech — with login, API keys, access grants, and usage tracking.
 
@@ -188,13 +188,13 @@ Aliases such as **`auto`**, **`auto-quality`**, **`auto-long`** can be configure
 
 ### Capability help for agents
 
-`GET /v1/help` returns a JSON document scoped to the calling key — one entry per capability it can actually use (`chat`, `anthropic`, `embed`, `extractor`, `stt`, `tts`, `image`), each with `endpoint`, per-field `args` (including constraints like the image `size` bounds or the TTS voice-id rule), the visible `models` / `aliases`, and a runnable `curl` `example` with a `YOUR_KEY` placeholder. Agents can self-configure from it; it applies the same visibility rules as `GET /v1/models`, so it never advertises more than the key may call, and it never echoes the real key.
+`GET /v1/help` returns a JSON document scoped to the calling key — one entry per capability it can actually use (`chat`, `anthropic`, `embed`, `extractor`, `stt`, `tts`, `image`), each with `endpoint`, per-field `args` (including constraints like the image `size` bounds or the TTS voice-id rule), the visible `models` / `aliases`, and a runnable `curl` `example` with a `YOUR_KEY` placeholder. Agents can self-configure from it; it applies the same visibility rules as `GET /v1/models`, so it never advertises more than the key may call, and it never echoes the real key. When an admin has filled in a model's catalog note, the capability also lists it under `descriptions` — placeholder ids like `image` or `stt` (sources without a model list) then say what really runs behind them.
 
 ```bash
 curl -s https://YOUR_HOST/v1/help -H "X-Api-Key: YOUR_KEY"
 ```
 
-Health / version: `GET /healthz` → `{"status":"ok","version":"0.5.19"}`. Metrics: `GET /metrics`.
+Health / version: `GET /healthz` → `{"status":"ok","version":"0.5.20"}`. Metrics: `GET /metrics`.
 
 ---
 
@@ -282,6 +282,7 @@ A JSON management surface at `/api/admin/v1/…` for scripts and automation — 
 | `PATCH /api/admin/v1/sources/{id}` | Update fields (address, control URLs/token, `disabled`, …) |
 | `DELETE /api/admin/v1/sources/{id}` | Delete a source |
 | `POST /api/admin/v1/catalog/sync` | Trigger a catalog sync |
+| `PATCH /api/admin/v1/catalog/models` | Set a catalog model's note — body `{"source_name", "model_id", "short_note"}` (`""` clears). Notes surface as `description` in `/v1/models` and `descriptions` in `/v1/help` — keep them model-centric: every key holder can read them |
 | `GET  /api/admin/v1/aliases` | List all model aliases |
 | `POST /api/admin/v1/aliases` | Create an alias (`alias_id`, `target_model_id`, …) |
 | `PATCH /api/admin/v1/aliases/{alias_id}` | Update / rename an alias |

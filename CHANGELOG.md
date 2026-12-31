@@ -5,6 +5,14 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.20] — 2026-12-31
+
+### Added
+
+- **`GET /v1/help` surfaces admin catalog notes** — each capability now carries a `descriptions` map (`model_id` → note) whenever the catalog rows carry an admin note — the same text `GET /v1/models` sends as `description`. This is where placeholder ids gain their real-world meaning: sources without a model list (ComfyUI image backends, whisper-style STT) seed a catalog row named after the source, and the note then documents what actually runs behind it (real model name, quantization, …). The `anthropic` block mirrors the chat notes, and keys without any visible notes get no `descriptions` key at all. Notes stay subject to the same per-key visibility rules as the model lists
+
+- **Admin API: `PATCH /api/admin/v1/catalog/models`** — set or clear one catalog model's note via `{source_name, model_id, short_note}` (empty string clears; unknown row → 404). Audited as `admin_api.catalog.note`. Notes are readable by every key holder through `/v1/models` and `/v1/help`, so they should stay model-centric — no host names or addresses
+
 ## [0.5.19] — 2026-12-31
 
 ### Added
@@ -240,6 +248,7 @@ First tagged release. Early production: API and UI are usable; contracts may sti
 - Owner/user labels show email when username is still `pending-*`
 - Large JSON body model extraction for clients that send big chat payloads
 
+[0.5.20]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.20
 [0.5.19]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.19
 [0.5.18]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.18
 [0.5.17]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.17
