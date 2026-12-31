@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Getting started · OnPrem AI Gateway{% endblock %}
 {% block content %}
-{# Template for portal/help.py — user onboarding 0.3 #}
+{# Template for portal/help.py — user onboarding. Every advertised example,
+   recommended id and alias is filtered by the user's access ceiling (0.5.21). #}
 <header class="page-head page-head--compact">
   <div>
     <h1>Getting started</h1>
@@ -25,7 +26,7 @@
   </ul>
   <p class="muted text-sm">The context shown is the per-request budget the gateway allows for that model — set your client's context window to no more than this.</p>
   {% else %}
-  <p class="muted">Ask your admin to set <span class="mono">auto</span> under Settings → Routing.</p>
+  <p class="muted">{% if user.is_platform_admin %}Ask your admin to set <span class="mono">auto</span> under Settings → Routing.{% else %}No recommended id is available for your access yet — use a model or alias from the lists below.{% endif %}</p>
   {% endif %}
   {% if fleet_follow %}
   <p class="muted text-sm">Fleet follow is on: if a box swaps models, <span class="mono">auto</span> / aliases retarget automatically when the old id leaves the catalog.</p>
@@ -35,6 +36,26 @@
   {% endif %}
 </section>
 
+{% if 'chat' in visible_kinds %}
+<section class="panel field-gap-md">
+  <h2>Claude Code</h2>
+  <p class="muted text-sm">Claude Code speaks the Anthropic dialect — point it at this gateway, then name a model you may call:</p>
+  <div class="api-example">
+    <div class="api-example-head">
+      <p class="api-example-title">Shell setup</p>
+      <button class="btn copy-btn" type="button" data-copy="#ex-claude-code">Copy</button>
+    </div>
+    <pre class="code-block select-all" id="ex-claude-code"># Claude Code → this gateway (Anthropic dialect, POST /v1/messages).
+# ANTHROPIC_API_KEY: your key from API Keys — shown only once at creation.
+# ANTHROPIC_MODEL: a model or alias you may call — see the lists above.
+export ANTHROPIC_BASE_URL="{{ anthropic_base }}"
+export ANTHROPIC_API_KEY="YOUR_KEY"
+export ANTHROPIC_MODEL="{{ example_model }}"
+claude</pre>
+  </div>
+</section>
+{% endif %}
+
 {% if aliases %}
 <section class="panel field-gap-md">
   <h2>Aliases</h2>
@@ -43,6 +64,13 @@
     <li><span class="mono">{{ a.id }}</span>{% if a.description %} — {{ a.description }}{% elif a.target %} → {{ a.target }}{% if a.ctx is not none %} · {{ "{:,}".format(a.ctx) }} tok ctx{% endif %}{% endif %}</li>
     {% endfor %}
   </ul>
+</section>
+{% endif %}
+
+{% if not has_access %}
+<section class="panel field-gap-md">
+  <h2>No API access yet</h2>
+  <p class="muted">Your account has no granted sources or models yet — ask your platform admin (Users &amp; Access). Once a grant exists, the examples below fill in automatically. <span class="mono">/v1/models</span> and <span class="mono">/v1/usage</span> already answer for your key; they just have nothing to show yet.</p>
 </section>
 {% endif %}
 
@@ -65,6 +93,7 @@
 curl -s "{{ api_base }}/models?kinds=all" -H "X-Api-Key: YOUR_KEY"</pre>
   </div>
 
+  {% if 'chat' in visible_kinds %}
   <div class="api-example">
     <div class="api-example-head">
       <p class="api-example-title"><span class="api-method">POST</span>Chat</p>
@@ -74,15 +103,17 @@ curl -s "{{ api_base }}/models?kinds=all" -H "X-Api-Key: YOUR_KEY"</pre>
 # POST /v1/chat/completions
 # Auth:  X-Api-Key header (or "Authorization: Bearer YOUR_KEY")
 # Body:  JSON
-#   model     "auto" (recommended — follows your fleet) or a model id from the list call
+#   model     {% if example_model == 'auto' %}"auto" (recommended — follows your fleet) or a model id from the list call{% else %}a model id or alias you may call — e.g. "{{ example_model }}"{% endif %}
 #   messages  conversation history; each {"role", "content"}, role = system | user | assistant
 #   stream    true for server-sent events (optional)
 curl -s "{{ api_base }}/chat/completions" \
   -H "X-Api-Key: YOUR_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"model":"auto","messages":[{"role":"user","content":"Hello"}]}'</pre>
+  -d '{"model":"{{ example_model }}","messages":[{"role":"user","content":"Hello"}]}'</pre>
   </div>
+  {% endif %}
 
+  {% if 'chat' in visible_kinds %}
   <div class="api-example">
     <div class="api-example-head">
       <p class="api-example-title"><span class="api-method">POST</span>Anthropic messages</p>
@@ -92,16 +123,18 @@ curl -s "{{ api_base }}/chat/completions" \
 # POST /v1/messages
 # Auth:  x-api-key header + an anthropic-version header
 # Body:  JSON
-#   model       "auto" or a chat model id
+#   model       a chat model id or alias you may call
 #   max_tokens  required — cap on response tokens
 #   messages    conversation; a system prompt may be top-level or a message
 curl -s "{{ api_base }}/messages" \
   -H "x-api-key: YOUR_KEY" \
   -H "anthropic-version: 2023-06-01" \
   -H "Content-Type: application/json" \
-  -d '{"model":"auto","max_tokens":256,"messages":[{"role":"user","content":"Hello"}]}'</pre>
+  -d '{"model":"{{ example_model }}","max_tokens":256,"messages":[{"role":"user","content":"Hello"}]}'</pre>
   </div>
+  {% endif %}
 
+  {% if 'embed' in visible_kinds %}
   <div class="api-example">
     <div class="api-example-head">
       <p class="api-example-title"><span class="api-method">POST</span>Embeddings</p>
@@ -117,7 +150,9 @@ curl -s "{{ api_base }}/embeddings" \
   -H "Content-Type: application/json" \
   -d '{"model":"YOUR_EMBED_MODEL","input":"Hello"}'</pre>
   </div>
+  {% endif %}
 
+  {% if 'image' in visible_kinds %}
   <div class="api-example">
     <div class="api-example-head">
       <p class="api-example-title"><span class="api-method">POST</span>Image generation</p>
@@ -137,7 +172,9 @@ curl -s "{{ api_base }}/images/generations" \
   -H "Content-Type: application/json" \
   -d '{"model":"YOUR_IMAGE_MODEL","prompt":"a red fox in snow","size":"1024x1024","n":1}'</pre>
   </div>
+  {% endif %}
 
+  {% if 'stt' in visible_kinds %}
   <div class="api-example">
     <div class="api-example-head">
       <p class="api-example-title"><span class="api-method">POST</span>Speech to text</p>
@@ -154,7 +191,9 @@ curl -s "{{ api_base }}/audio/transcriptions" \
   -F "file=@audio.mp3" \
   -F "model=YOUR_STT_MODEL"</pre>
   </div>
+  {% endif %}
 
+  {% if 'tts' in visible_kinds %}
   <div class="api-example">
     <div class="api-example-head">
       <p class="api-example-title"><span class="api-method">POST</span>Text to speech</p>
@@ -173,7 +212,9 @@ curl -s "{{ api_base }}/audio/speech" \
   -d '{"model":"YOUR_TTS_VOICE","input":"Hello world","response_format":"wav"}' \
   -o speech.wav</pre>
   </div>
+  {% endif %}
 
+  {% if 'extractor' in visible_kinds %}
   <div class="api-example">
     <div class="api-example-head">
       <p class="api-example-title"><span class="api-method">POST</span>Schema extract</p>
@@ -189,6 +230,7 @@ curl -s "{{ api_base }}/extract" \
   -H "Content-Type: application/json" \
   -d '{"model":"YOUR_EXTRACT_MODEL","messages":[{"role":"user","content":"Extract the entities from this text."}]}'</pre>
   </div>
+  {% endif %}
 
   <div class="api-example">
     <div class="api-example-head">
