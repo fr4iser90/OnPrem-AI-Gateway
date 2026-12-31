@@ -1,6 +1,6 @@
 # OnPrem AI Gateway
 
-**Version:** [0.5.18](CHANGELOG.md) · early production (`0.x` — APIs and UX may still change)
+**Version:** [0.5.19](CHANGELOG.md) · early production (`0.x` — APIs and UX may still change)
 
 One front door for your **local** AI servers: chat, embeddings, image generation, speech-to-text, and text-to-speech — with login, API keys, access grants, and usage tracking.
 
@@ -194,7 +194,7 @@ Aliases such as **`auto`**, **`auto-quality`**, **`auto-long`** can be configure
 curl -s https://YOUR_HOST/v1/help -H "X-Api-Key: YOUR_KEY"
 ```
 
-Health / version: `GET /healthz` → `{"status":"ok","version":"0.5.18"}`. Metrics: `GET /metrics`.
+Health / version: `GET /healthz` → `{"status":"ok","version":"0.5.19"}`. Metrics: `GET /metrics`.
 
 ---
 
@@ -272,6 +272,8 @@ A JSON management surface at `/api/admin/v1/…` for scripts and automation — 
 
 **Auth:** it reuses your existing inference API keys — but only keys whose *owner is an active platform admin* are accepted. Normal user/team keys, orphaned keys, and disabled/expired keys are rejected (`403` / `401`). Send the key as `Authorization: Bearer <key>` or `x-api-key: <key>`. Every mutation is written to the audit log; a source's `control_token` is never returned by the API.
 
+**Kill switch:** Settings → Access → *Enable Admin API*. When off, every route below answers `403` before the key check — for installs that never use the API. Fresh installs start with it **off** (opt-in); upgrading an existing install keeps it **on**, so established automation never breaks across a version.
+
 | Method & path | What it does |
 | --- | --- |
 | `GET  /api/admin/v1/ping` | Auth check — returns the admin username |
@@ -285,6 +287,8 @@ A JSON management surface at `/api/admin/v1/…` for scripts and automation — 
 | `PATCH /api/admin/v1/aliases/{alias_id}` | Update / rename an alias |
 | `DELETE /api/admin/v1/aliases/{alias_id}` | Delete an alias |
 | `GET  /api/admin/v1/users` | List users (id, username, admin flag, granted services) |
+| `POST /api/admin/v1/users` | Create a user — `email` + `password` (≥ 8 chars) required, optional `username` (pending handle until first login), `is_platform_admin`, `send_welcome_email` (reuses the SMTP welcome flow; validated before anything is created) |
+| `PATCH /api/admin/v1/users/{id}` | Activate / deactivate — body `{"is_active": …}`; deactivation instead of deletion, self-deactivation rejected |
 | `GET  /api/admin/v1/teams` | List teams (id, name, granted services) |
 | `GET  /api/admin/v1/keys` | List API keys (id, label, owner, team, granted services) |
 | `GET  /api/admin/v1/users/{id}/grants` | Read a user's service grants + model allowlist |
@@ -320,6 +324,20 @@ curl -sS -X PUT "$BASE/keys/7/grants" -H "Authorization: Bearer $KEY" \
 ```
 
 A `PUT` replaces the whole grant set. Empty `models` = every enabled model of the granted services; empty `services` on a key inherits the owner's full access (the UI's "none checked = all from grant"). The same `GET`/`PUT …/{id}/grants` pair exists for `/users/{id}` and `/teams/{id}`.
+
+Example — create a user via the API, then grant sources to it (the full automation chain):
+
+```bash
+curl -sS -X POST "$BASE/users" -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"friend@example.com","password":"temp-secret-1","username":"friend"}'
+
+curl -sS -X PUT "$BASE/users/9/grants" -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"services": ["chat"], "models": []}'
+```
+
+Password reset and hard delete stay UI-only on purpose; `PATCH /users/{id}` with `{"is_active": false}` deactivates instead — a deactivated user cannot log in and their keys lose admin-API access (deactivating your own account is rejected).
 
 Example — start/stop a source that has start/stop URLs configured (see "Optional: source start/stop control" above):
 

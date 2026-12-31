@@ -5,6 +5,16 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.19] — 2026-12-31
+
+### Added
+
+- **Admin API: user management** — `POST /api/admin/v1/users` creates a user with the same rules as the UI form: email required (it is the login; password reset works on it), password ≥ 8 characters stored hashed, username optional (a pending handle until first login, with `must_change_password` forced), `is_platform_admin` flag, and new non-admin users receive the configured default source grants exactly like the UI. Optional `send_welcome_email` reuses the SMTP welcome flow and is validated **before** anything is created — without SMTP the call fails 400 and no half-created account remains. `PATCH /api/admin/v1/users/{id}` activates/deactivates via `is_active` — deactivation instead of deletion: a deactivated user cannot log in and their keys lose admin-API access (the owner must be active); deactivating your own account is rejected so an admin cannot lock themselves out. Password reset and hard delete deliberately stay UI-only. All mutations are audited (`admin_api.user.create`, `admin_api.user.update`, `admin_api.user.welcome_mail`)
+
+### Changed
+
+- **Admin API master switch** — Settings → Access gains *Enable Admin API* (`admin_api_enabled`). When off, every `/api/admin/v1` route answers `403` **before** the key check — a kill switch for installs that never use the API. Fresh installs default to off (opt-in); existing installs are migrated to on (`ALTER TABLE … DEFAULT 1`) so established automation keeps working across an upgrade. The switch state is part of the `settings.access` audit entry. See the README section “Admin API” for the user endpoints and the kill switch
+
 ## [0.5.18] — 2026-12-31
 
 ### Changed
@@ -230,6 +240,7 @@ First tagged release. Early production: API and UI are usable; contracts may sti
 - Owner/user labels show email when username is still `pending-*`
 - Large JSON body model extraction for clients that send big chat payloads
 
+[0.5.19]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.19
 [0.5.18]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.18
 [0.5.17]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.17
 [0.5.16]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.16
