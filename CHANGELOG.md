@@ -5,6 +5,16 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.21] — 2026-12-31
+
+### Added
+
+- **Claude Code setup panel on `/help`** — every user with chat access gets a copyable shell snippet (`ANTHROPIC_BASE_URL` — the host *without* `/v1`, since Claude Code appends the Messages path itself — plus `ANTHROPIC_API_KEY` and an `ANTHROPIC_MODEL` suggestion naming a model id the user may actually call), so Claude-Code-style clients self-configure from the help page instead of a hand-written note
+
+### Changed
+
+- **`/help` only advertises what the account may actually call** — the web help page used to show every API example (embeddings, STT, TTS, extract included) and every alias / recommended id, regardless of grants. It now filters by the logged-in user's access ceiling with the same primitives as `GET /v1/models` and `GET /v1/help`: examples of ungranted kinds disappear, aliases whose target lives on an ungranted source disappear, unreachable recommended ids are replaced by an honest hint, and the chat / Anthropic examples suggest a callable model id instead of a hardcoded `auto`. Users without any grant see a “No API access yet” note — the `/v1/models` and `/v1/usage` examples stay, since those endpoints answer for every key. Platform admins (unrestricted ceiling) keep the full page
+
 ## [0.5.20] — 2026-12-31
 
 ### Added
@@ -248,6 +258,7 @@ First tagged release. Early production: API and UI are usable; contracts may sti
 - Owner/user labels show email when username is still `pending-*`
 - Large JSON body model extraction for clients that send big chat payloads
 
+[0.5.21]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.21
 [0.5.20]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.20
 [0.5.19]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.19
 [0.5.18]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.18
