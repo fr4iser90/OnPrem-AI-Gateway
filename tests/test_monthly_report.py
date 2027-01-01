@@ -43,6 +43,12 @@ def _seed_key_and_rows():
             (date(2026, 11, 4), "m-a", 0, 2, 3, 0, 0.0, 0.0),
             (date(2026, 12, 5), "m-a", 7, 0, 0, 14, 0.7, 0.020),
         ]
+        # Manual sends report the current month through today, so a manual-send
+        # test needs a row inside *that* window on any run date. Fixed dates
+        # alone made this suite a December-2026 time bomb.
+        today = date.today()
+        if today not in {d for d, *_ in rows}:
+            rows.append((today, "m-a", 1, 0, 0, 2, 0.1, 0.002))
         for day, model, ok, deny, rate, tin, wh, cost in rows:
             db.add(
                 UsageDaily(
@@ -180,7 +186,8 @@ def test_send_monthly_disabled_and_already_sent(admin_client):
         db.commit()
         assert mr.send_monthly_report(db, manual=False) == (0, "disabled")
         auth.monthly_usage_report = True
-        auth.monthly_report_last_sent = 202612
+        now = datetime.now(timezone.utc)
+        auth.monthly_report_last_sent = now.year * 100 + now.month
         db.commit()
         assert mr.send_monthly_report(db, manual=False) == (0, "already-sent")
     finally:
