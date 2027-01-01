@@ -8,6 +8,7 @@
   </div>
   <div class="page-actions">
     {% if not teams_enabled %}
+    <button class="btn btn-sm" type="button" id="add-people-jump">+ Add people</button>
     <a class="btn btn-sm" href="/settings/access">Default access</a>
     {% endif %}
     <a class="btn btn-sm" href="/smtp">SMTP</a>
@@ -32,6 +33,15 @@
       <p class="panel-sub">Account status and admin role. Team membership is managed on Teams.</p>
       {% endif %}
     </div>
+    {% if not teams_enabled %}
+    <div class="actions actions-inline">
+      <label class="sr-only" for="user-filter">Filter users</label>
+      <input type="search" id="user-filter" class="catalog-filter" placeholder="Filter users…" autocomplete="off">
+      <label class="check-inline" title="Hide deactivated accounts until you need to re-enable someone">
+        <input type="checkbox" id="hide-disabled"> Hide disabled
+      </label>
+    </div>
+    {% endif %}
   </div>
   <div class="table-wrap">
     <table class="users-table">
@@ -45,14 +55,17 @@
       </thead>
       <tbody>
       {% for u in users %}
-        <tr id="user-row-{{ u.id }}" class="{% if not u.is_active %}row-muted{% endif %}">
+        <tr id="user-row-{{ u.id }}" data-user-active="{{ 1 if u.is_active else 0 }}"
+            class="{% if not u.is_active %}row-muted{% endif %}">
           <td class="user-cell-name">
-            <strong>{{ display_names.get(u.id, u.username) }}</strong>
-            <div class="user-meta-badges">
-              {% if needs_username.get(u.id) %}<span class="badge badge-muted">email login</span>{% endif %}
-              {% if u.is_platform_admin %}<span class="badge">admin</span>{% else %}<span class="badge badge-muted">user</span>{% endif %}
-              {% if u.is_active %}<span class="badge ok">active</span>{% else %}<span class="badge off">disabled</span>{% endif %}
-              {% if u.must_change_password %}<span class="badge rate">must change pw</span>{% endif %}
+            <div class="user-name-line">
+              <strong>{{ display_names.get(u.id, u.username) }}</strong>
+              <span class="user-meta-badges">
+                {% if needs_username.get(u.id) %}<span class="badge badge-muted">email login</span>{% endif %}
+                {% if u.is_platform_admin %}<span class="badge">admin</span>{% else %}<span class="badge badge-muted">user</span>{% endif %}
+                {% if u.is_active %}<span class="badge ok">active</span>{% else %}<span class="badge off">disabled</span>{% endif %}
+                {% if u.must_change_password %}<span class="badge rate">must change pw</span>{% endif %}
+              </span>
             </div>
           </td>
           <td class="mono user-cell-email">{{ u.email or '—' }}</td>
@@ -93,8 +106,9 @@
           </td>
           {% endif %}
           <td class="col-manage">
-            <div class="actions actions-inline user-manage-actions">
+            <div class="user-manage-grid">
               {% if not teams_enabled %}
+              <div class="user-manage-row">
                 {% set nkeys = active_key_counts.get(u.id, 0) %}
                 {% if nkeys %}
                 <a class="btn-sm" href="/keys?owner_user_id={{ u.id }}" title="Open this user’s keys">{{ nkeys }} key{% if nkeys != 1 %}s{% endif %}</a>
@@ -109,7 +123,9 @@
                   <a class="btn-sm" href="/keys/new?owner_user_id={{ u.id }}">Create key</a>
                   {% endif %}
                 {% endif %}
+              </div>
               {% endif %}
+              <div class="user-manage-row">
               {% if u.id != user.id %}
               <form method="post" action="/users/{{ u.id }}/toggle">
                 <button class="btn-sm {% if u.is_active %}btn-danger{% else %}primary{% endif %}" type="submit">
@@ -142,6 +158,7 @@
                   </form>
                 </div>
               </details>
+              </div>
             </div>
           </td>
         </tr>
@@ -187,10 +204,11 @@
           <th>Last seen · UTC</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="usage-tbody" class="usage-hide-empty">
       {% for u in users %}
         {% set r = usage_rows.get(u.id) %}
-        <tr id="usage-row-{{ u.id }}" class="{% if not u.is_active or not r.has_any %}row-muted{% endif %}">
+        <tr id="usage-row-{{ u.id }}"
+            class="{% if not u.is_active or not r.has_any %}row-muted{% endif %}{% if not r.has_any %} usage-row-empty{% endif %}">
           <td><a href="/ops/usage?owner_user_id={{ u.id }}&amp;range={{ usage_range }}"><strong>{{ display_names.get(u.id, u.username) }}</strong></a></td>
           <td class="num mono">{{ '{:,}'.format(r.ok) }}{% if r.denies %} <span class="muted text-sm">· {{ '{:,}'.format(r.denies) }} deny/429</span>{% endif %}</td>
           <td class="num mono">{% if r.tokens_in or r.tokens_out %}{{ '{:,}'.format(r.tokens_in) }}→{{ '{:,}'.format(r.tokens_out) }}{% else %}—{% endif %}</td>
@@ -204,7 +222,8 @@
             {% if u.pool_limit and u.pool_limit > 0 %}
               {% set budget_pct = ((u.pool_used or 0) / u.pool_limit) * 100 %}
               {% if budget_pct >= 95 %}{% set budget_cls = 'badge deny' %}{% elif budget_pct >= 85 %}{% set budget_cls = 'badge rate' %}{% else %}{% set budget_cls = 'badge badge-muted' %}{% endif %}
-              <span class="{{ budget_cls }} mono" title="Token budget · {{ '%.0f'|format(budget_pct) }}% used{% if pool_window %} · resets every {{ pool_window }}h{% endif %}">{{ '{:,.0f}'.format(u.pool_used or 0) }} / {{ '{:,}'.format(u.pool_limit) }} tok{% if pool_window %} / {{ pool_window }}h{% endif %}</span>
+              <span class="{{ budget_cls }} mono budget-pill"
+                    title="Token budget · {{ '{:,.0f}'.format(u.pool_used or 0) }} / {{ '{:,}'.format(u.pool_limit) }} tok{% if pool_window %} · resets every {{ pool_window }}h{% endif %} · {{ '%.0f'|format(budget_pct) }}% used">{{ '%.0f'|format(budget_pct) }}&nbsp;% · {{ compact_number(u.pool_used or 0) }}/{{ compact_number(u.pool_limit) }}</span>
             {% else %}
               <span class="muted">—</span>
             {% endif %}
@@ -227,6 +246,11 @@
       </tbody>
     </table>
   </div>
+  {% if usage_empty_count %}
+  <div class="usage-more-bar">
+    <button type="button" class="btn-sm" id="usage-show-all" aria-expanded="false">Show all users ({{ usage_empty_count }} without usage)</button>
+  </div>
+  {% endif %}
   {% else %}
   <div class="empty-state">
     <p class="empty-state-title">No usage yet</p>
@@ -237,7 +261,7 @@
 {% endif %}
 
 {% if not teams_enabled %}
-<details class="panel panel-details" {% if not users %}open{% endif %}>
+<details class="panel panel-details" id="add-people-panel" {% if not users %}open{% endif %}>
   <summary><strong>Add people</strong> — invite link or create account</summary>
   <div class="users-admin-grid field-gap-md">
     <section class="panel-invite">
@@ -357,6 +381,70 @@
     }
     welcome.addEventListener('change', syncWelcome);
     syncWelcome();
+  }
+})();
+</script>
+<script>
+(function () {
+  var LS_HIDE = 'gw_users_hide_disabled';
+  var rows = Array.prototype.slice.call(
+    document.querySelectorAll('.users-table tbody tr[data-user-active]')
+  );
+  var filter = document.getElementById('user-filter');
+  var hideDisabled = document.getElementById('hide-disabled');
+  var emptyRow = document.querySelector('.users-table .empty-cell');
+
+  function apply() {
+    var q = ((filter && filter.value) || '').trim().toLowerCase();
+    var hiding = !!(hideDisabled && hideDisabled.checked);
+    var anyVisible = false;
+    rows.forEach(function (tr) {
+      var text = (tr.textContent || '').toLowerCase();
+      var matchRow = !q || text.indexOf(q) !== -1;
+      var disabledOff = hiding && tr.getAttribute('data-user-active') === '0';
+      tr.hidden = !matchRow || disabledOff;
+      if (!tr.hidden) anyVisible = true;
+    });
+    if (emptyRow && rows.length) {
+      var title = emptyRow.querySelector('.empty-state-title');
+      var text = emptyRow.querySelector('.empty-state-text');
+      emptyRow.hidden = anyVisible;
+      if (title) title.textContent = q ? 'No matches' : 'No users yet';
+      if (text) {
+        text.textContent = q
+          ? 'No user matches the current filter.'
+          : 'Use Add people below to invite or create an account.';
+      }
+    }
+  }
+  if (filter) filter.addEventListener('input', apply);
+  if (hideDisabled) {
+    hideDisabled.checked = localStorage.getItem(LS_HIDE) === '1';
+    hideDisabled.addEventListener('change', function () {
+      localStorage.setItem(LS_HIDE, hideDisabled.checked ? '1' : '0');
+      apply();
+    });
+  }
+  apply();
+
+  var jump = document.getElementById('add-people-jump');
+  var panel = document.getElementById('add-people-panel');
+  if (jump && panel) {
+    jump.addEventListener('click', function () {
+      panel.open = true;
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
+  var showAll = document.getElementById('usage-show-all');
+  var usageBody = document.getElementById('usage-tbody');
+  if (showAll && usageBody) {
+    var showLabel = showAll.textContent;
+    showAll.addEventListener('click', function () {
+      var collapsed = usageBody.classList.toggle('usage-hide-empty');
+      showAll.setAttribute('aria-expanded', String(!collapsed));
+      showAll.textContent = collapsed ? showLabel : 'Hide users without usage';
+    });
   }
 })();
 </script>

@@ -226,6 +226,9 @@ def users_list(
             "usage_range": range_days,
             "usage_has_any": any(r["has_any"] for r in usage_rows.values())
             or unattributed["has_any"],
+            "usage_empty_count": sum(
+                1 for r in usage_rows.values() if not r["has_any"]
+            ),
             "gpu_power_enabled": _gpu_power_enabled(request, db),
         },
     )

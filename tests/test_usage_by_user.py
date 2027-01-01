@@ -308,7 +308,10 @@ def test_budget_window_suffix(admin_client):
         admin_id = admin.id
 
     row = _row_html(admin_client.get("/users").text, admin_id)
-    assert "10 / 100 tok / 24h" in row
+    # Compact pill body + full values and window in the tooltip.
+    assert "10/100" in row
+    assert "10 / 100 tok" in row
+    assert "resets every 24h" in row
 
 
 def test_last_seen_max_key_activity(admin_client):

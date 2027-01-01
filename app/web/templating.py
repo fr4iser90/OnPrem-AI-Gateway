@@ -19,6 +19,22 @@ def make_templates() -> Jinja2Templates:
 
     templates.env.filters["display_name"] = _display_name
 
+    def _compact_number(value) -> str:
+        """Short token/metric counts: 96000 → '96k', 1250000 → '1.25M'."""
+        try:
+            n = float(value or 0)
+        except (TypeError, ValueError):
+            return "0"
+        sign = "-" if n < 0 else ""
+        n = abs(n)
+        if n >= 1_000_000:
+            return f"{sign}{n / 1_000_000:.2f}".rstrip("0").rstrip(".") + "M"
+        if n >= 1_000:
+            return f"{sign}{n / 1_000:.1f}".rstrip("0").rstrip(".") + "k"
+        return f"{sign}{n:.0f}"
+
+    templates.env.globals["compact_number"] = _compact_number
+
     # Cost display helpers (0.4): formulas stay in app/cost.py, templates
     # only format. Registered as globals so every page can call them.
     from ..cost import (

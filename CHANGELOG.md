@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Users page: toolbar, focused usage panel, tighter rows** — the user list gets a filter box and a persisted “Hide disabled” toggle, and the header a “+ Add people” button that opens and jumps to the invite/create panel. The usage-by-user table hides users without traffic in the range behind “Show all users (n)” (rows with data and the unattributed bucket stay visible), and the budget badge becomes a one-line `96 % · 96k/100k` pill with the exact values and reset window in the tooltip. The Manage column is a fixed two-row grid (keys + create key / disable + edit) and status badges sit inline next to the name instead of on a second line
+
 - **Sidebar labels no longer collide; Team group only for team members** — personal pages now read “My overview” / “My usage” and the fleet pages “Fleet dashboard” / “Fleet usage”, so no label points at two destinations; the Team nav group shows only for users who are actually in a team — team-less users previously got a dead-end empty Teams page while teams mode is on
 
 ### Fixed
