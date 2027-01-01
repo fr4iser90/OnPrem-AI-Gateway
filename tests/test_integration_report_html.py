@@ -100,27 +100,27 @@ def test_vl_fixture_encodes_to_data_url():
 
 def test_resolve_gpu_power_url_from_chat_source(monkeypatch):
     monkeypatch.setenv("GPU_POWER_URL", "")
-    monkeypatch.setenv("CHAT_SOURCE", "192.168.178.25:11535")
+    monkeypatch.setenv("CHAT_SOURCE", "192.168.1.10:11535")
     monkeypatch.setenv("EMBED_SOURCE", "")
     monkeypatch.setenv("STT_SOURCE", "")
     monkeypatch.setenv("TTS_SOURCE", "")
     from tests.integration_helpers import resolve_gpu_power_url
 
-    assert resolve_gpu_power_url() == "http://192.168.178.25:9105/power"
+    assert resolve_gpu_power_url() == "http://192.168.1.10:9105/power"
 
 
 def test_resolve_gpu_power_url_from_host_skips_gateway(monkeypatch):
     monkeypatch.setenv("GPU_POWER_URL", "")
-    monkeypatch.setenv("CHAT_SOURCE", "192.168.178.25:11535")
+    monkeypatch.setenv("CHAT_SOURCE", "192.168.1.10:11535")
     monkeypatch.setenv("ONPREM_API_PORT", "9081")
     from tests.integration_helpers import resolve_gpu_power_url
 
-    assert resolve_gpu_power_url("127.0.0.1:9081") == "http://192.168.178.25:9105/power"
-    assert resolve_gpu_power_url("192.168.178.25:11537") == "http://192.168.178.25:9105/power"
+    assert resolve_gpu_power_url("127.0.0.1:9081") == "http://192.168.1.10:9105/power"
+    assert resolve_gpu_power_url("192.168.1.10:11537") == "http://192.168.1.10:9105/power"
 
 
 def test_resolve_gpu_power_url_explicit_override(monkeypatch):
     monkeypatch.setenv("GPU_POWER_URL", "http://elsewhere:9105/power")
     from tests.integration_helpers import resolve_gpu_power_url
 
-    assert resolve_gpu_power_url("192.168.178.25:11535") == "http://elsewhere:9105/power"
+    assert resolve_gpu_power_url("192.168.1.10:11535") == "http://elsewhere:9105/power"

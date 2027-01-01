@@ -44,10 +44,10 @@
 
       <div class="nav-group nav-group--you" role="group" aria-labelledby="nav-you">
         <p class="nav-group-label" id="nav-you">You</p>
-        <a href="/me" class="{{ 'active' if nav == 'me' else '' }}" {% if nav == 'me' %}aria-current="page"{% endif %}>Overview</a>
+        <a href="/me" class="{{ 'active' if nav == 'me' else '' }}" {% if nav == 'me' %}aria-current="page"{% endif %}>My overview</a>
         <a href="/keys" class="{{ 'active' if nav == 'keys' else '' }}" {% if nav == 'keys' %}aria-current="page"{% endif %}>API Keys</a>
         <a href="/help" class="{{ 'active' if nav == 'help' else '' }}" {% if nav == 'help' %}aria-current="page"{% endif %}>Help</a>
-        <a href="/usage" class="{{ 'active' if usage_on else '' }}" {% if usage_on %}aria-current="page"{% endif %}>Usage</a>
+        <a href="/usage" class="{{ 'active' if usage_on else '' }}" {% if usage_on %}aria-current="page"{% endif %}>My usage</a>
         <a href="/account" class="{{ 'active' if nav == 'account' else '' }}" {% if nav == 'account' %}aria-current="page"{% endif %}>Profile</a>
         <a href="/privacy" class="{{ 'active' if nav == 'privacy' else '' }}" {% if nav == 'privacy' %}aria-current="page"{% endif %}>Data &amp; Privacy</a>
       </div>
@@ -55,8 +55,8 @@
       {% if user.is_platform_admin %}
       <div class="nav-group nav-group--ops" role="group" aria-labelledby="nav-ops">
         <p class="nav-group-label" id="nav-ops">Ops</p>
-        <a href="/" class="{{ 'active' if nav == 'dashboard' else '' }}" {% if nav == 'dashboard' %}aria-current="page"{% endif %}>Overview</a>
-        <a href="/ops/usage" class="{{ 'active' if ops_usage_on else '' }}" {% if ops_usage_on %}aria-current="page"{% endif %}>Usage</a>
+        <a href="/" class="{{ 'active' if nav == 'dashboard' else '' }}" {% if nav == 'dashboard' %}aria-current="page"{% endif %}>Fleet dashboard</a>
+        <a href="/ops/usage" class="{{ 'active' if ops_usage_on else '' }}" {% if ops_usage_on %}aria-current="page"{% endif %}>Fleet usage</a>
       </div>
 
       <div class="nav-group nav-group--ops" role="group" aria-labelledby="nav-backends">
@@ -77,7 +77,7 @@
         <p class="nav-group-label" id="nav-system">System</p>
         <a href="/settings" class="{{ 'active' if nav in ['settings', 'smtp', 'alerts', 'audit'] else '' }}" {% if nav in ['settings', 'smtp', 'alerts', 'audit'] %}aria-current="page"{% endif %}>Settings</a>
       </div>
-      {% elif teams_enabled %}
+      {% elif teams_enabled and user.memberships %}
       <div class="nav-group nav-group--ops" role="group" aria-labelledby="nav-team">
         <p class="nav-group-label" id="nav-team">Team</p>
         <a href="/teams" class="{{ 'active' if nav == 'teams' else '' }}" {% if nav == 'teams' %}aria-current="page"{% endif %}>Teams</a>

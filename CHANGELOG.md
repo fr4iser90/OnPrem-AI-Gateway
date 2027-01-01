@@ -5,6 +5,16 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Sidebar labels no longer collide; Team group only for team members** — personal pages now read “My overview” / “My usage” and the fleet pages “Fleet dashboard” / “Fleet usage”, so no label points at two destinations; the Team nav group shows only for users who are actually in a team — team-less users previously got a dead-end empty Teams page while teams mode is on
+
+### Fixed
+
+- **No home-LAN addresses left in the public repo** — the Services example line, the setup wizard address placeholder, `.env.example` and one integration test used a real backend IP; all now use the generic `192.168.1.10` example style already used elsewhere
+
 ## [0.5.22] — 2027-01-01
 
 ### Changed
