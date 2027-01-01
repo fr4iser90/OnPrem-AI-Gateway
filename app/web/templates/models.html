@@ -82,10 +82,27 @@
   {% endif %}
   <label class="sr-only" for="model-catalog-filter">Filter models</label>
   <input type="search" id="model-catalog-filter" class="catalog-filter" placeholder="Filter table…" autocomplete="off">
+  <label class="check-inline" title="Greyed rows whose source is deactivated in Services — hide them until you need to re-activate something">
+    <input type="checkbox" id="hide-parked"> Hide parked / deactivated
+  </label>
   <span class="muted tag-row text-sm">
     Suggested:{% for t in tag_suggestions %} <span class="badge tag">{{ t }}</span>{% endfor %}
   </span>
 </div>
+
+{% set kind_labels = {'chat': 'Chat', 'embed': 'Embed', 'extractor': 'Extractor', 'stt': 'STT', 'tts': 'TTS', 'image': 'Image', 'other': 'Other'} %}
+<nav class="models-tabs" aria-label="Catalog sections">
+  {% for kind, active_pairs, stale_pairs, kind_count in groups %}
+  <button type="button" class="models-tab" data-models-tab="{{ kind }}"
+          aria-controls="section-{{ kind }}">
+    {{ kind_labels.get(kind, kind|capitalize) }} <span class="models-tab-count">{{ kind_count }}</span>
+  </button>
+  {% endfor %}
+  <button type="button" class="models-tab" data-models-tab="aliases"
+          aria-controls="public-aliases">
+    Aliases <span class="models-tab-count">{{ aliases|length }}</span>
+  </button>
+</nav>
 
 <details class="panel panel-details" id="import-sampling">
   <summary>Import <span class="mono">recommended_sampling</span> (JSON)</summary>
@@ -115,7 +132,7 @@
 <form method="post" action="/models/save">
   {% for kind, active_pairs, stale_pairs, kind_count in groups %}
   {% set kind_pairs = active_pairs + stale_pairs %}
-  <div class="panel">
+  <div class="panel" id="section-{{ kind }}" data-models-section data-kind="{{ kind }}">
     <div class="panel-head">
       <div class="panel-head-text">
         <h2 class="kind-title">{{ kind }}</h2>
@@ -136,8 +153,7 @@
     <table class="catalog-table">
       <thead>
         <tr>
-          <th>On</th>
-          <th>Model</th>
+          <th>Model / on</th>
           <th>Source meta</th>
           <th>Observed · 7d</th>
           <th>Tags</th>
@@ -154,7 +170,7 @@
         {% include "_catalog_model_row.html" %}
       {% else %}
         <tr class="catalog-row--empty">
-          <td colspan="{% if pool_model_weights_enabled %}9{% else %}8{% endif %}" class="muted">
+          <td colspan="{% if pool_model_weights_enabled %}8{% else %}7{% endif %}" class="muted">
             No active models — expand “not on upstream” below, or sync from sources.
           </td>
         </tr>
@@ -171,8 +187,7 @@
       <table class="catalog-table catalog-table--stale">
         <thead class="sr-only">
           <tr>
-            <th>On</th>
-            <th>Model</th>
+            <th>Model / on</th>
             <th>Source meta</th>
             <th>Observed · 7d</th>
             <th>Tags</th>
@@ -195,7 +210,7 @@
     {% endif %}
   </div>
   {% endfor %}
-  <button class="primary" type="submit">Save</button>
+  <button class="primary" type="submit" id="catalog-save">Save</button>
 </form>
 {% else %}
 <div class="panel">
@@ -209,7 +224,7 @@
   </div>
 </div>
 {% endif %}
-<section class="panel" id="public-aliases" data-aliases-root
+<section class="panel" id="public-aliases" data-models-section data-kind="aliases" data-aliases-root
          data-alias-meta='{{ alias_picker_meta|tojson }}'>
   <h2>Public aliases</h2>
   <p class="muted mt-0 text-sm">
@@ -274,17 +289,49 @@
 
 <script>
 (function () {
-  var input = document.getElementById('model-catalog-filter');
-  if (!input) return;
-  input.addEventListener('input', function () {
-    var q = (input.value || '').trim().toLowerCase();
+  var filter = document.getElementById('model-catalog-filter');
+  var hideParked = document.getElementById('hide-parked');
+  var tabs = [].slice.call(document.querySelectorAll('[data-models-tab]'));
+  var sections = [].slice.call(document.querySelectorAll('[data-models-section]'));
+  var saveBtn = document.getElementById('catalog-save');
+  var LS_TAB = 'gw_models_tab';
+  var LS_PARK = 'gw_models_hide_parked';
+
+  function tabNames() {
+    return tabs.map(function (t) { return t.getAttribute('data-models-tab'); });
+  }
+  function currentTab() {
+    var q = new URLSearchParams(location.search).get('kind');
+    var names = tabNames();
+    if (q && names.indexOf(q) !== -1) return q;
+    var saved = localStorage.getItem(LS_TAB);
+    if (saved && names.indexOf(saved) !== -1) return saved;
+    return names.indexOf('chat') !== -1 ? 'chat' : names[0] || '';
+  }
+  function apply() {
+    var q = ((filter && filter.value) || '').trim().toLowerCase();
+    var tab = currentTab();
+    var filtering = !!q;
+    sections.forEach(function (sec) {
+      sec.hidden = filtering ? false : sec.getAttribute('data-kind') !== tab;
+    });
+    if (saveBtn) saveBtn.hidden = !filtering && tab === 'aliases';
+    var importPanel = document.getElementById('import-sampling');
+    if (importPanel) importPanel.hidden = !filtering && tab === 'aliases';
+    tabs.forEach(function (t) {
+      var on = !filtering && t.getAttribute('data-models-tab') === tab;
+      t.classList.toggle('is-active', on);
+      t.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
     document.querySelectorAll('.catalog-table tbody tr').forEach(function (tr) {
       if (tr.classList.contains('catalog-row--empty')) {
         tr.hidden = !!q;
         return;
       }
       var text = (tr.textContent || '').toLowerCase();
-      tr.hidden = !(!q || text.indexOf(q) !== -1);
+      var matchRow = !q || text.indexOf(q) !== -1;
+      var parkedOff = !!(hideParked && hideParked.checked) && tr.getAttribute('data-parked') === '1';
+      tr.hidden = !matchRow || parkedOff;
     });
     if (q) {
       document.querySelectorAll('.catalog-stale').forEach(function (d) {
@@ -295,7 +342,25 @@
         if (any) d.open = true;
       });
     }
+  }
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () {
+      var k = t.getAttribute('data-models-tab');
+      localStorage.setItem(LS_TAB, k);
+      var first = tabNames()[0];
+      history.replaceState(null, '', k === first ? location.pathname : location.pathname + '?kind=' + k);
+      apply();
+    });
   });
+  if (filter) filter.addEventListener('input', apply);
+  if (hideParked) {
+    hideParked.checked = localStorage.getItem(LS_PARK) === '1';
+    hideParked.addEventListener('change', function () {
+      localStorage.setItem(LS_PARK, hideParked.checked ? '1' : '0');
+      apply();
+    });
+  }
+  apply();
 })();
 </script>
 <script src="/static/models_aliases.js?v={{ app_version }}"></script>

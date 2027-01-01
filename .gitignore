@@ -13,3 +13,5 @@ output/
 !output/integration/.gitkeep
 # Playwright UI smoke screenshots (E2E_SCREENSHOTS)
 artifacts/
+# Scratch tooling (audit scripts, throwaway DBs) — never commit
+.qwen/

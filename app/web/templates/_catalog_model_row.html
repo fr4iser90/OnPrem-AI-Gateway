@@ -3,9 +3,10 @@
 {% set source_down = cap is not none and (cap.state or '')|lower == 'down' %}
 {% set parked_names = parked_sources if parked_sources is defined else none %}
 {% set source_parked = parked_names is not none and (m.source_name in parked_names or (vl is not none and vl.source_name in parked_names)) %}
-<tr class="{% if vl %}catalog-row--pair{% endif %}{% if not m.enabled and m.disabled_by == 'sync' %} catalog-row--stale{% endif %}{% if source_down %} catalog-row--down{% endif %}{% if source_parked %} catalog-row--parked{% endif %}">
+<tr class="{% if vl %}catalog-row--pair{% endif %}{% if not m.enabled and m.disabled_by == 'sync' %} catalog-row--stale{% endif %}{% if source_down %} catalog-row--down{% endif %}{% if source_parked %} catalog-row--parked{% endif %}" data-parked="{{ 1 if source_parked else 0 }}">
   <td>
-    <div class="catalog-on-stack">
+    <div class="catalog-model-cell">
+      <div class="catalog-on-stack">
       <label class="catalog-on-item" for="en-{{ m.id }}">
         <input id="en-{{ m.id }}" type="checkbox" name="enabled" value="{{ m.id }}" {% if m.enabled %}checked{% endif %}>
         <span class="sr-only">Enable {{ m.model_id }}</span>
@@ -19,13 +20,12 @@
       </label>
       {% endif %}
     </div>
-  </td>
-  <td>
-    <div class="mono">{{ m.model_id }}</div>
+    <div class="catalog-model-main">
+    <div class="mono catalog-model-id" title="{{ m.model_id }}">{{ m.model_id }}</div>
     {% if vl %}
     <div class="catalog-vl-line">
       <span class="model-picker-vl-badge">+ VL</span>
-      <span class="mono">{{ vl.model_id }}</span>
+      <span class="mono catalog-model-id" title="{{ vl.model_id }}">{{ vl.model_id }}</span>
     </div>
     <div class="muted hint-micro">Image chat → VL sibling</div>
     {% endif %}
@@ -52,6 +52,8 @@
         {% else %}<span class="badge">{{ vl.upstream_status }}</span>{% endif %}
       {% endif %}
       · {{ m.last_seen_at or 'never seen' }}
+    </div>
+    </div>
     </div>
   </td>
   <td class="muted meta-cell">
@@ -101,7 +103,7 @@
   <td>
     <div class="catalog-field-stack">
       <label class="sr-only" for="tags-{{ m.id }}">Tags for {{ m.model_id }}</label>
-      <input id="tags-{{ m.id }}" class="input-tags" type="text" name="tags_{{ m.id }}" value="{{ m.tags }}" placeholder="tools,code,fast">
+      <input id="tags-{{ m.id }}" class="input-tags" type="text" name="tags_{{ m.id }}" value="{{ m.tags }}" placeholder="tools,code,fast" title="{{ m.tags }}">
       {% if vl %}
       <label class="sr-only" for="tags-{{ vl.id }}">Tags for {{ vl.model_id }}</label>
       <input id="tags-{{ vl.id }}" class="input-tags" type="text" name="tags_{{ vl.id }}" value="{{ vl.tags }}" placeholder="vision,tools" title="VL tags">
@@ -123,7 +125,7 @@
   <td>
     <div class="catalog-field-stack">
       <label class="sr-only" for="note-{{ m.id }}">Note for {{ m.model_id }}</label>
-      <input id="note-{{ m.id }}" class="input-note" type="text" name="note_{{ m.id }}" value="{{ m.short_note }}" placeholder="Good for coding">
+      <input id="note-{{ m.id }}" class="input-note" type="text" name="note_{{ m.id }}" value="{{ m.short_note }}" placeholder="Good for coding" title="{{ m.short_note }}">
       {% if vl %}
       <label class="sr-only" for="note-{{ vl.id }}">Note for {{ vl.model_id }}</label>
       <input id="note-{{ vl.id }}" class="input-note" type="text" name="note_{{ vl.id }}" value="{{ vl.short_note }}" placeholder="Vision">
@@ -133,7 +135,7 @@
   <td>
     <div class="catalog-field-stack">
       <label class="sr-only" for="docs-{{ m.id }}">Docs URL for {{ m.model_id }}</label>
-      <input id="docs-{{ m.id }}" class="input-docs" type="url" name="docs_{{ m.id }}" value="{{ m.docs_url }}" placeholder="{{ suggest_docs_url(m.model_id) or 'https://huggingface.co/…' }}">
+      <input id="docs-{{ m.id }}" class="input-docs" type="url" name="docs_{{ m.id }}" value="{{ m.docs_url }}" placeholder="{{ suggest_docs_url(m.model_id) or 'https://huggingface.co/…' }}" title="{{ m.docs_url }}">
       {% if vl %}
       <label class="sr-only" for="docs-{{ vl.id }}">Docs URL for {{ vl.model_id }}</label>
       <input id="docs-{{ vl.id }}" class="input-docs" type="url" name="docs_{{ vl.id }}" value="{{ vl.docs_url }}" placeholder="{{ suggest_docs_url(vl.model_id) or 'https://huggingface.co/…' }}">
@@ -141,17 +143,24 @@
     </div>
   </td>
   <td>
-    <div class="catalog-field-stack">
-      <label class="sr-only" for="sampling-{{ m.id }}">recommended_sampling JSON for {{ m.model_id }}</label>
-      <textarea id="sampling-{{ m.id }}" class="input-sampling" name="sampling_{{ m.id }}" rows="3"
-                placeholder='{"thinking":{…},"instruct":{…}}'
-                title="GET /v1/models only — never applied to inference">{{ m.recommended_sampling }}</textarea>
-      {% if vl %}
-      <label class="sr-only" for="sampling-{{ vl.id }}">recommended_sampling JSON for {{ vl.model_id }}</label>
-      <textarea id="sampling-{{ vl.id }}" class="input-sampling" name="sampling_{{ vl.id }}" rows="3"
-                placeholder='{"thinking":{…},"instruct":{…}}'
-                title="VL sampling JSON">{{ vl.recommended_sampling }}</textarea>
-      {% endif %}
-    </div>
+    <details class="sampling-exp">
+      <summary class="mono catalog-sampling-summary"
+               title="recommended_sampling JSON — GET /v1/models only, never applied to inference; click to edit">
+        {%- set _sam = m.recommended_sampling or (vl.recommended_sampling if vl else '') or '' -%}
+        {%- if _sam %}{{ _sam[:36] }}{{ '…' if _sam|length > 36 else '' }}{% else %}—{% endif -%}
+      </summary>
+      <div class="catalog-field-stack">
+        <label class="sr-only" for="sampling-{{ m.id }}">recommended_sampling JSON for {{ m.model_id }}</label>
+        <textarea id="sampling-{{ m.id }}" class="input-sampling" name="sampling_{{ m.id }}" rows="3"
+                  placeholder='{"thinking":{…},"instruct":{…}}'
+                  title="GET /v1/models only — never applied to inference">{{ m.recommended_sampling }}</textarea>
+        {% if vl %}
+        <label class="sr-only" for="sampling-{{ vl.id }}">recommended_sampling JSON for {{ vl.model_id }}</label>
+        <textarea id="sampling-{{ vl.id }}" class="input-sampling" name="sampling_{{ vl.id }}" rows="3"
+                  placeholder='{"thinking":{…},"instruct":{…}}'
+                  title="VL sampling JSON">{{ vl.recommended_sampling }}</textarea>
+        {% endif %}
+      </div>
+    </details>
   </td>
 </tr>

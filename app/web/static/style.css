@@ -2300,6 +2300,93 @@ textarea { min-height: 110px; font-family: var(--mono); font-size: 0.85rem; }
   flex: 1 1 14rem;
   max-width: 24rem;
 }
+
+/* Models catalog tabs — client-side sections of the single save form.
+   Hidden sections keep submitting, so Save always writes every kind. */
+.models-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.45rem 0;
+  margin-bottom: 0.75rem;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.models-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-elev);
+  color: var(--muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.models-tab:hover {
+  background: var(--bg-hover);
+  color: inherit;
+}
+.models-tab.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: inherit;
+}
+.models-tab-count {
+  font-size: 0.72rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  color: var(--muted);
+}
+.models-tab.is-active .models-tab-count {
+  color: inherit;
+}
+.catalog-model-cell {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+.catalog-model-main {
+  min-width: 0;
+  flex: 1;
+}
+/* On/Model is one merged cell so a single sticky column works without
+   width math; opaque background is required or scrolled rows show through */
+.catalog-table th:first-child,
+.catalog-table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--bg-elev);
+  border-right: 1px solid var(--border);
+}
+.catalog-model-id {
+  max-width: 9.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sampling-exp > summary {
+  cursor: pointer;
+  font-size: 0.75rem;
+  color: var(--muted);
+  max-width: 6.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sampling-exp[open] > summary {
+  color: inherit;
+  margin-bottom: 0.35rem;
+}
+.sampling-exp .catalog-field-stack {
+  margin-top: 0.1rem;
+}
 .kind-title {
   margin: 0;
   text-transform: uppercase;
@@ -2308,10 +2395,10 @@ textarea { min-height: 110px; font-family: var(--mono); font-size: 0.85rem; }
 }
 .panel-head .panel-sub--tight { margin: 0.25rem 0 0; }
 .meta-cell { font-size: 0.8rem; white-space: nowrap; }
-.input-tags { min-width: 9rem; }
+.input-tags { min-width: 6rem; }
 .input-weight { width: 4.5rem; }
-.input-note { min-width: 11rem; }
-.input-docs { min-width: 12rem; }
+.input-note { min-width: 7.5rem; }
+.input-docs { min-width: 6.5rem; }
 .input-sampling {
   min-width: 14rem;
   max-width: 22rem;
@@ -2354,19 +2441,16 @@ textarea { min-height: 110px; font-family: var(--mono); font-size: 0.85rem; }
   font-size: 0.9rem;
   padding: 0.35rem 0;
 }
-.catalog-table--stale {
-  opacity: 0.85;
-}
+/* Dimming via color only: row-level opacity would make the sticky
+   first column translucent while the table scrolls horizontally */
 .catalog-row--stale td {
   color: var(--muted, #888);
 }
 .catalog-row--down td {
   color: var(--muted, #888);
-  opacity: 0.72;
 }
 .catalog-row--parked td {
   color: var(--muted, #888);
-  opacity: 0.72;
 }
 .catalog-row--empty td {
   padding: 0.85rem 0.75rem;

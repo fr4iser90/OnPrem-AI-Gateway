@@ -1,6 +1,6 @@
 # OnPrem AI Gateway
 
-**Version:** [0.5.21](CHANGELOG.md) · early production (`0.x` — APIs and UX may still change)
+**Version:** [0.5.22](CHANGELOG.md) · early production (`0.x` — APIs and UX may still change)
 
 One front door for your **local** AI servers: chat, embeddings, image generation, speech-to-text, and text-to-speech — with login, API keys, access grants, and usage tracking.
 
@@ -47,7 +47,7 @@ Your laptop / app  ──►  OnPrem AI Gateway  ──►  llama.cpp / Ollama /
 - **Single API base** — e.g. `https://ai.example.com/v1` (or `http://localhost:9081/v1` locally)
 - **API keys** — create in the web UI; secret shown **once**; use `X-Api-Key` or `Authorization: Bearer …`
 - **Access control** — admin grants users sources and models; keys can only use that grant
-- **Model catalog** — sync from backends, enable/disable models, notes show up in `/v1/models`
+- **Model catalog** — sync from backends, enable/disable models, notes show up in `/v1/models`; the catalog page scopes rows into per-kind tabs (plus an Aliases tab), collapses the sampling JSON per row, and can hide parked-source rows
 - **Routing by `model`** — request says which model; gateway picks the matching enabled source (no silent dump onto another box)
 - **Chat · embed · STT · TTS** — path selects the kind of service; backends stay on your network
 - **Optional teams**, rate/concurrency limits, daily quotas, usage views
@@ -194,7 +194,7 @@ Aliases such as **`auto`**, **`auto-quality`**, **`auto-long`** can be configure
 curl -s https://YOUR_HOST/v1/help -H "X-Api-Key: YOUR_KEY"
 ```
 
-Health / version: `GET /healthz` → `{"status":"ok","version":"0.5.21"}`. Metrics: `GET /metrics`.
+Health / version: `GET /healthz` → `{"status":"ok","version":"0.5.22"}`. Metrics: `GET /metrics`.
 
 ---
 

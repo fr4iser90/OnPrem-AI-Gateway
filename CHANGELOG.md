@@ -5,6 +5,14 @@ All notable changes to OnPrem AI Gateway are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.22] — 2027-01-01
+
+### Changed
+
+- **Catalog table fits a 1280 px window and pins On/Model while scrolling** — the checkbox column merged into the model cell so one sticky column keeps row context without width math; Tags/Note/Docs/Sampling inputs slimmed to what a 945 px wrap offers (full values stay reachable via hover tooltips and focus), taking the table from 1,396 px to exactly fit. Parked/down rows dim by colour instead of row opacity, which would turn the sticky column translucent mid-scroll
+
+- **`/models` catalog is scoped instead of one long scroll** — a sticky tab bar (Chat / Embed / Extractor / STT / TTS / … plus an **Aliases** tab) switches kind sections client-side inside the single save form, with server-rendered counts on each tab. Hidden sections keep submitting, so **Save still writes every kind** even when only one tab is visible. The selected tab survives reloads (`localStorage`) and deep-links via `?kind=chat`. Density: the `recommended_sampling` textarea collapses into a per-row preview line (click to edit; a catalog row drops from ~148 px to ~56 px), long model ids ellipsize with a tooltip instead of wrapping five lines, and a new **Hide parked / deactivated** toggle (persisted) removes the greyed rows of deactivated sources. While the filter box has text, all sections show again so a search never lands on an empty tab
+
 ## [0.5.21] — 2026-12-31
 
 ### Added
@@ -258,6 +266,7 @@ First tagged release. Early production: API and UI are usable; contracts may sti
 - Owner/user labels show email when username is still `pending-*`
 - Large JSON body model extraction for clients that send big chat payloads
 
+[0.5.22]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.22
 [0.5.21]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.21
 [0.5.20]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.20
 [0.5.19]: https://github.com/fr4iser90/OnPrem-AI-Gateway/releases/tag/v0.5.19
